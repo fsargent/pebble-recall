@@ -4,7 +4,9 @@
 
 Flashcards for Pebble with Anki package and text imports and FSRS-7 spaced repetition. Start with the eight-card Recall guide, French, Spanish, Italian or world capitals, or bring your own questions. Practice and reminders run on the watch. No account or web service is required.
 
-![First guide card](media/gabbro-guide.png) ![Guide answer with pass and retry icons](media/gabbro-guide-answer.png)
+| French question | Answer and rating controls | Imported Anki image |
+| :---: | :---: | :---: |
+| ![Bonjour on Pebble Round 2](store-assets/screens/gabbro_1_question.png) | ![Hello with pass and retry controls](store-assets/screens/gabbro_2_answer.png) | ![French flag above the question “Which country?”](store-assets/screens/gabbro_3_image.png) |
 
 ## Practice
 
@@ -14,6 +16,8 @@ Use Up and Down to choose a deck. Select opens it. Tap Select to reveal an answe
 - **Thumbs** mean Up passes by default and Down retries. Select returns to the question without grading. Each side remembers its reading position.
 
 Hold **Select** on either side to open the card menu. Choose **Rate** to grade without revealing the answer. **Skip for now** lasts until you leave the deck. **Hide forever** keeps the card out of future sessions until you use **Restore hidden** for that deck. Both actions preserve grades and session allowance. If all cards are hidden, press Up on the summary to restore them.
+
+![French deck with 100 cards on Pebble Time 2](store-assets/screens/emery_4_decks.png) ![Card menu with Rate, Skip for now and Hide forever on Pebble Time 2](store-assets/screens/emery_5_menu.png)
 
 Due reviews come first. Again brings the card back in one minute. The first Good schedules ten minutes, then Morse's FSRS-7 scheduler adapts the interval. On the caught-up screen, wait for a review or press Select for another session. Grades save immediately. The compact format rounds saved due times up to the next minute and approximates model values, so intervals can vary slightly after reopening.
 

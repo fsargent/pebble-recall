@@ -17,7 +17,7 @@ images = {'store-icons/icon_small_80.png': (80, 80),
           'resources/images/menu_icon.png': (25, 25)}
 for platform in info['targetPlatforms']:
     images[f'store-assets/banner_{platform}_720x320.png'] = (720, 320)
-    for i, name in enumerate(('question', 'answer', 'capitals', 'decks', 'guide'), 1):
+    for i, name in enumerate(('question', 'answer', 'image', 'decks', 'menu'), 1):
         images[f'store-assets/screens/{platform}_{i}_{name}.png'] = sizes[platform]
 for path, expected in images.items():
     data = (root / path).read_bytes()
