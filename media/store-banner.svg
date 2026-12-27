@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="320" viewBox="0 0 720 320">
+<rect width="720" height="320" fill="#10221e"/>
+<g fill="none" stroke="#25483e" stroke-width="1.5">
+<circle cx="587" cy="158" r="137"/><circle cx="587" cy="158" r="169"/><circle cx="587" cy="158" r="201"/>
+</g>
+<g font-family="Helvetica Neue, Helvetica, sans-serif" font-weight="bold">
+<text x="38" y="66" font-size="22" letter-spacing="4" fill="#93e9c4">RECALL</text>
+<text x="35" y="142" font-size="62" letter-spacing="-2" fill="#faf8eb">Flashcards</text>
+<text x="35" y="204" font-size="62" letter-spacing="-2" fill="#faf8eb">for Pebble</text>
+<text x="39" y="266" fill="#93e9c4" font-size="23">Anki imports <tspan fill="#ffbc85"> ·  FSRS-7</tspan></text>
+<g transform="rotate(-12 530 114)">
+<rect x="412" y="42" width="227" height="143" rx="17" fill="#ffbc85" stroke="#10221e" stroke-width="5"/>
+<text x="434" y="70" font-size="13" letter-spacing="2" fill="#66402b">FRENCH</text>
+<text x="432" y="112" font-size="39" fill="#182620">Bonjour</text>
+</g>
+<g transform="translate(0 9) rotate(4 573 207)">
+<rect x="456" y="136" width="228" height="142" rx="17" fill="#93e9c4" stroke="#10221e" stroke-width="6"/>
+<text x="478" y="172" font-size="13" letter-spacing="2" fill="#245444">ENGLISH</text>
+<text x="476" y="233" font-size="48" fill="#10221e">Hello</text>
+<path d="M617 211l10 10 22-24" stroke="#10221e" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+</g></g></svg>

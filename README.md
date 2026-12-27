@@ -1,0 +1,59 @@
+# Recall for Pebble
+
+[Get Recall on the Pebble Appstore](https://apps.repebble.com/5844d90a24b74bd59ef8c434)
+
+Flashcards for Pebble with Anki package and text imports and FSRS-7 spaced repetition. Start with the eight-card Recall guide, French, Spanish, Italian or world capitals, or bring your own questions. Practice and reminders run on the watch. No account or web service is required.
+
+![First guide card](media/gabbro-guide.png) ![Guide answer with pass and retry icons](media/gabbro-guide-answer.png)
+
+## Practice
+
+Use Up and Down to choose a deck. Select opens it. Tap Select to reveal an answer. On short questions, Up and Down also reveal it. Back leaves practice.
+
+- **Arrows** mean Up and Down scroll. Select reveals the answer on a question and enters rating on a long answer.
+- **Thumbs** mean Up passes by default and Down retries. Select returns to the question without grading. Each side remembers its reading position.
+
+Hold **Select** on either side to open the card menu. Choose **Rate** to grade without revealing the answer. **Skip for now** lasts until you leave the deck. **Hide forever** keeps the card out of future sessions until you use **Restore hidden** for that deck. Both actions preserve grades and session allowance. If all cards are hidden, press Up on the summary to restore them.
+
+Due reviews come first. Again brings the card back in one minute. The first Good schedules ten minutes, then Morse's FSRS-7 scheduler adapts the interval. On the caught-up screen, wait for a review or press Select for another session. Grades save immediately. The compact format rounds saved due times up to the next minute and approximates model values, so intervals can vary slightly after reopening.
+
+Each language has 100 everyday words and phrases with English answers. They are grouped by topic, not frequency. Capitals covers 100 countries. The editable source tables are in resources/.
+
+## Practice settings
+
+Enable **Swap Up and Select when rating** to pass with Select and return to the question with Up. The thumbs and return arrow move to match. Down still retries. Scrolling, flipping and holding Select for the menu stay the same.
+
+Keep Recall open on the watch. In the Pebble phone app, open Recall’s settings and find **Practice**. Choose **5**, **10** (default), **20** or **Unlimited** for the number of unseen cards per session. Due reviews come first and do not count toward the limit.
+
+Turn on **Daily reminder** and choose a time on the watch clock. The watch vibrates and opens Recall at that time each day. Turn the reminder off to cancel it. Tap **Save changes** to apply your choices. Reopen Recall after changing time zones so it can reschedule.
+
+## Manage decks
+
+Open Recall on the watch, then open its settings in the Pebble phone app. **Decks** lists every deck with its card count and size. The examples load once and work just like decks you add. Tap **Remove** to mark a deck and its reviews for deletion. **Undo** restores it before you save. Tap **Save changes** once to apply the list and close settings. Deleted decks stay deleted. Recall targets Pebble Time 2, Pebble Round 2 and Pebble 2 Duo.
+
+## Bring your own
+
+1. In Anki Desktop choose File → Export → Anki Deck Package (.apkg) or Notes in Plain Text. Include media when exporting pictures. For other apps use UTF-8 CSV or TSV. You can also paste lines like `Luna | Moon`.
+2. Leave Recall open on the watch. Open Recall's settings in the Pebble phone app. Select **Choose file** for an .apkg up to 64 MB (24 MB expanded collection) or a text file up to 2 MB. Select **Paste text** to enter pairs directly.
+3. Keep all chapters together or pick one subdeck, then review the preview. Use **Change fields** only if the question and answer are mapped incorrectly. For text, skip the header if needed. Tap **Add to list**. You can add more decks or discard a pending addition. Tap **Save changes** once and keep Recall open while the decks transfer. Removals run first to free space.
+4. If interrupted, reopen the watchapp with the phone nearby to retry. Keep your source file.
+
+Search the preview or use **Next** to review all cards. Tap **Ignore** to leave a card out of this import, **Include** to put it back, or **Include all** to undo all exclusions. The size estimate updates as you go. These changes leave the source file intact.
+
+Recall uses the full DejaVu Sans font for non-ASCII text. If characters are missing from that font, **Show affected cards** filters the preview so you can inspect them. You can still import those cards. Font coverage cannot guarantee correct shaping or layout for every script. The font license is in resources/LICENSE_DEJAVU. After replacing the font, run `uv run --with fonttools generate-coverage.py` before rebuilding.
+
+You can keep up to 16 decks, including examples. The preview shows the space needed for the selected cards and prevents imports that exceed the watch’s available space. Each deck stays on the watch with its reviews. When upgrading from 1.4, leave Recall open with the phone connected to copy previously saved courses in full if they fit. Keep the original files as a backup. Long questions and answers have a scroll bar. Opening and closing the card menu preserves your reading position. Each pair can contain up to 0.94 KB of UTF-8 text on newer watches. Expand the skipped card count to see up to two examples per reason, with the source row or Anki chapter and suggestions for fixing the card. 
+
+**Import images** is enabled by default for packages with pictures. Recall shows the first embedded raster image per side, including image-only answers, and converts it to the watch palette. Identical image references share one copy per deck. Turn images off before adding a deck to keep just the text. The preview updates card counts, skipped reasons and storage estimates. Sound, remote images and SVG are unsupported. The importer limits extraction to 8 MB per file and 32 MB total, and prepares up to about 2 MB of thumbnails.
+
+The experimental package reader uses SQLite in WebAssembly inside a local worker. It reads legacy and current Anki templates to identify questions, answers, reversed cards and simple cloze deletions. Unseen cards follow the positions stored in the package. Other cards follow creation order. Manual field selection overrides automatic mapping. Formatting retains line breaks, list items and indentation. The preview flags omitted interactive features and extra fields. Recall does not execute deck scripts or reproduce nested clozes or image occlusion. The importer caps a collection at 20,000 cards and 12 million field characters. It creates independent study cards without transferring Anki scheduling, syncing reviews or backing up to the cloud. Uninstalling can remove progress.
+
+## Development
+
+With Pebble SDK 4.44 active, run `sh tests/run.sh` (Python 3, Node and a C compiler), then `pebble build` and `pebble install --emulator gabbro`. The build runs decks.py to pack the TSVs and embed the settings page. Run `bash shots.sh emery`, `bash shots.sh gabbro` and `bash shots.sh flint` to capture the five store screenshots for each platform. The capture script uses a separate emulator app ID to keep personal decks out of the gallery, then reinstalls the release build on the emulator. Run `bash media/store.sh` with rsvg-convert installed to generate the two store icons, platform banners and social graphic. Upload the numbered screenshots in order. Store previews come from the listing. CloudPebble installs use the phone's generic app tile.
+
+For the package integration test, generate fixtures with `uv run --no-project --python 3.13 --with anki==26.11 python tests/anki-fixtures.py`. With Google Chrome installed, run `npm install --prefix build/browser-test --ignore-scripts playwright-core@1.66.1` and `NODE_PATH="$PWD/build/browser-test/node_modules" node tests/apkg.cjs`. See settings/vendor for dependencies and licenses.
+
+The storage estimate includes each card’s review history and the deck name. A deck is listed only after every card arrives. The original single-deck format is read in place. The phone retains a pending transfer locally until the watch acknowledges it. The app requests no network access.
+
+Scheduler adapted from [Morse](https://github.com/fsargent/pebble-morse). See LICENSE for AGPL-3.0 terms.

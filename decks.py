@@ -1,0 +1,48 @@
+from pathlib import Path
+from struct import pack
+
+root = Path(__file__).parent / 'resources'
+def rows(name, width):
+    data = [line.split('\t') for line in (root / name).read_text().splitlines()]
+    assert len(data) == 100 and all(len(row) == width and all(row) for row in data)
+    return data
+
+words = rows('everyday.tsv', 4)
+cards = [(row[i], row[0]) for i in range(1, 4) for row in words] + rows('capitals.tsv', 2)
+guide = [line.replace('\\n','\n').split('\t') for line in (root / 'guide.tsv').read_text().splitlines()]
+assert len(guide) == 8
+# Same guide and saved progress, with labels for each rating layout.
+for pass_button, return_button in [('Up', 'Select'), ('Select', 'Up')]:
+    cards.extend((front, back.format(pass_button=pass_button, return_button=return_button))
+                 for front, back in guide)
+header_size = 2 * (len(cards) + 1)
+payload = bytearray()
+offsets = []
+for front, back in cards:
+    offsets.append(header_size + len(payload))
+    pair = f'{front}\0{back}\0'.encode()
+    assert len(pair) <= 962
+    payload.extend(pair)
+(root / 'cards.bin').write_bytes(pack(f'<{len(cards)+1}H', *offsets, header_size + len(payload)) + payload)
+
+import json
+settings = root.parent / 'settings'
+image_name = (settings / 'image-name.js').read_text()
+page = (settings / 'index.html').read_text().replace('/*PARSER*/', image_name + (settings / 'import.js').read_text())
+
+import hashlib
+coverage = json.loads((settings / 'coverage.json').read_text())
+assert coverage['sha256'] == hashlib.sha256((root/'DejaVuSans.ttf').read_bytes()).hexdigest(), 'Run uv run --with fonttools generate-coverage.py'
+page = page.replace('__FONT_RANGES__', json.dumps(coverage['ranges']))
+page = page.replace("/*IMAGES*/", (settings / "images.js").read_text())
+
+# Bundle the worker locally. The phone only inflates SQLite when opening an APKG.
+from base64 import b64encode
+vendor = settings / 'vendor'
+worker = '\n;\n'.join((vendor / f).read_text() for f in ('fflate.js','fzstd.js','sql.js'))
+worker += '\n;' + image_name + (settings / 'apkg.js').read_text().replace('__WASM__', b64encode((vendor/'sql.wasm.gz').read_bytes()).decode())
+assert '</script' not in worker.lower()
+licenses = '\n'.join(p.read_text() for p in sorted(vendor.glob('*.LICENSE')))
+licenses += '\n' + (root/'LICENSE_DEJAVU').read_text()
+page = page.replace('/*WORKER*/', '/*\n' + licenses + '\n*/\n' + worker)
+(root.parent / 'src/pkjs/page.json').write_text(json.dumps({'html': page}))

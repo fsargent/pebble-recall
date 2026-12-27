@@ -1,0 +1,10 @@
+# Pebble SDK / waf
+build/
+.waf-*
+.lock-waf_*
+*.pbw
+
+.DS_Store
+*.log
+resources/cards.bin
+src/pkjs/page.json

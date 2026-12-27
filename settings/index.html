@@ -1,0 +1,486 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recall • Decks</title>
+<style>
+[hidden]{display:none!important}body{background:#101817;color:#f3faf6;font:16px/1.45 system-ui;margin:24px auto;padding:0 20px;max-width:500px}
+h1{font-size:32px;letter-spacing:-1px;margin:4px 0}strong{color:#8debc2;letter-spacing:2px}p,small{color:#bed0ca}
+input,button,textarea,select{display:block;font:inherit;width:100%;box-sizing:border-box;border:1px solid #516560;border-radius:10px;background:#1d2a27;color:inherit;padding:10px;margin:6px 0 14px}
+button{background:#8debc2;color:#101817;font-weight:700;border:none;padding:14px}button:disabled{opacity:.4}
+h2{margin:24px 0 6px}section label,article{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #41514a}
+section input[type=checkbox]{margin:0;width:22px;height:22px;accent-color:#8debc2}
+article{flex-wrap:wrap;overflow-wrap:anywhere}article small{flex-basis:100%}article button{color:#ffbc85;background:none;width:auto;margin:0;padding:6px}
+div{display:flex;gap:16px}div label{flex:1}input[type=checkbox]{display:inline;width:auto}
+#preview{list-style:none;padding:0;margin:8px 0}
+.cardSample{background:#1d2a27;border:1px solid #344640;border-radius:10px;overflow-wrap:anywhere;margin:10px 0;padding:12px}
+.cardSample header{color:#bed0ca;font-size:13px;margin-bottom:10px}
+.cardSample dl,.cardSample dd{margin:0}
+.cardSample dt{font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#bed0ca;font-weight:700;margin-bottom:3px}
+.cardSample dt:nth-of-type(2){margin-top:10px;padding-top:10px;border-top:1px solid #41514a;color:#8debc2}
+.cardSample dd{color:#f3faf6;white-space:pre-wrap}
+.cardSample em{color:#bed0ca}
+#examples h3{font-size:16px;line-height:1.35;color:#ffbc85;margin:0}
+#examples .issue{margin-top:16px}
+#examples .issue+.issue{border-top:1px solid #805e42;padding-top:18px;margin-top:20px}
+#examples .issue p{font-size:14px;color:#bed0ca;margin:4px 0 12px}
+#examples .issue:last-child .cardSample:last-child{margin-bottom:0}
+#modes{gap:4px;background:#1d2a27;border-radius:12px;padding:4px;margin:12px 0}
+#modes button{margin:0;padding:10px 4px}
+#modes button[aria-pressed=false]{color:#bed0ca;background:transparent}
+article span{flex:1;min-width:0}article.removed span{text-decoration:line-through;color:#ffbc85}
+article.added span{color:#8debc2}article button{min-height:44px}
+#commit{position:sticky;bottom:0;background:#101817;padding:8px 0 max(8px,env(safe-area-inset-bottom));border-top:1px solid #41514a}
+#commit button{margin-bottom:0}#loading{overflow-wrap:anywhere}
+#practice select,#practice input[type=time]{width:auto;margin:0}
+#practice small{display:block;margin:8px 0}
+#unicode,.glyphNote{color:#ffbc85;overflow-wrap:anywhere}
+#unicode button{margin:6px 0 0;padding:10px}
+#unicode,#skipped{border:1px solid #805e42;border-radius:12px;padding:12px;margin:12px 0;overflow-wrap:anywhere}
+#skipped summary{color:#ffbc85;font-weight:700;cursor:pointer}
+
+#changeFields{background:none;color:#8debc2;text-align:left;padding:6px 0;margin:8px 0}
+#preview img{vertical-align:middle;max-width:45%;height:auto;border-radius:4px}
+#filter,.cardSample header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.cardSample button,#restore{font-size:14px;color:#ffbc85;background:none;width:auto;margin:0;padding:8px 2px}
+.cardSample.ignored{border-style:dashed;background:#131c1a}
+.cardSample.ignored dl{opacity:.6}
+.cardSample.ignored button,#restore{color:#8debc2}
+#paging button{background:#243631;color:#8debc2;padding:10px}
+#guide{border:1px solid #41514a;background:#17221f;border-radius:12px;padding:12px 14px}
+#guide summary{font-size:18px;font-weight:700;color:#8debc2;cursor:pointer}
+#guide dl{margin:10px 0 0;font-size:15px}
+#guide dt{font-weight:700;margin-top:10px}
+#guide dd{margin:2px 0;color:#bed0ca}
+#guide b{color:#f3faf6}
+</style>
+<h1>Recall</h1>
+<p id=connection></p>
+<details id=guide open>
+<summary>Quick guide</summary>
+<dl>
+<dt>Choose a deck</dt>
+<dd>Browse with Up and Down. Press Select (middle) to start. Back returns to your decks.</dd>
+<dt>Reveal the answer</dt>
+<dd>Tap Select. On short questions, Up and Down also flip the card.</dd>
+<dt>Arrows mean scroll</dt>
+<dd>Tap Up or Down to read. Tap <b>Select</b> on a long question to reveal the answer, or on a long answer to show the thumbs.</dd>
+<dt>Thumbs mean rate</dt>
+<dd>Tap <b id=guidePass>Up</b> to pass or <b>Down</b> to try again. Tap <b id=guideReturn>Select</b> to revisit the question without grading.</dd>
+<dt>Card menu</dt>
+<dd>Hold Select. Choose <b>Rate</b> to grade without revealing the answer. Skip lasts until you leave the deck. Hidden cards stay hidden until you restore them.</dd>
+<dt>Import a deck</dt>
+<dd>Choose a file or paste text below. Review the cards, add the deck to the list and tap <b>Save changes</b> with Recall open on your watch.</dd>
+</dl>
+</details>
+<h2>Practice</h2>
+<section id=practice>
+<label>Session size<select id=session><option value=0>5 cards</option><option value=1>10 cards</option><option value=2>20 cards</option><option value=3>Unlimited</option></select></label>
+<small>Limits how many unseen cards you study per session. Due reviews always come first and don’t count toward the limit.</small>
+<label>Swap Up and Select when rating<input type=checkbox id=swapRating></label>
+<small id=ratingHint aria-live=polite></small>
+<label>Daily reminder<input type=checkbox id=reminder></label>
+<label id=when hidden>Watch time<input type=time id=clock step=60 required></label>
+</section>
+<h2>Decks</h2>
+<p id=space></p><section id=library></section>
+<h2>Import a deck</h2>
+<div id=modes role=group aria-label="Import method">
+<button id=fileMode aria-pressed=true>Choose file</button><button id=pasteMode aria-pressed=false>Paste text</button></div>
+<section id=filePanel>
+<small>Anki (.apkg), CSV, TSV or plain text</small>
+<input type=file id=file aria-label="Deck file" accept=".apkg,.txt,.tsv,.csv,text/plain,text/csv,application/octet-stream,application/zip">
+<p id=loading role=status></p>
+<label id=groupLabel hidden>Deck in package<select id=group></select></label>
+</section>
+<section id=pastePanel hidden>
+<small>One pair per line. Separate the two sides with a tab, comma or |.</small>
+<textarea rows=4 id=source aria-label="Card pairs" placeholder="Sun | Soleil&#10;Moon | Lune"></textarea>
+</section>
+<main id=details hidden>
+<label>Deck name<input id=name maxlength=63 value="My cards"></label>
+<section id=imagePanel hidden><label>Import images<input type=checkbox id=images checked></label>
+<small>First picture on each side. Sound is skipped.</small></section>
+<p id=features hidden role=status></p><button id=changeFields hidden aria-expanded=false>Change fields</button>
+<div id=columns><label><span id=frontTitle>Front column</span><input type=number id=front min=1 value=1></label><label><span id=backTitle>Back column</span><input type=number id=back min=1 value=2></label></div>
+<label id=headerLabel><input id=header type=checkbox> Skip header row</label>
+<p id=status role=status></p>
+<section id=unicode hidden><strong>Unsupported characters</strong>
+<p id=missingText role=status></p><button id=affected>Show affected cards</button></section>
+<details id=skipped hidden><summary id=why></summary><section id=examples></section></details>
+<section id=review hidden>
+<input type=search id=findCards aria-label="Find cards" placeholder="Search questions and answers">
+<div id=filter><small id=sample></small><button id=restore>Include all</button></div>
+</section>
+<ol id=preview></ol>
+<div id=paging hidden><button id=prev>Previous</button><button id=next>Next</button></div>
+<small>On long answers, tap Select to rate. Follow the thumbs to grade.</small>
+<p id=cost></p><button id=send disabled>Add to list</button></main>
+<footer id=commit hidden><small id=summary role=status></small><button id=save>Save changes</button></footer>
+<script type="text/plain" id="workerSource">/*WORKER*/</script>
+<script>
+/*PARSER*/
+/*IMAGES*/
+function el(id){return document.getElementById(id)}
+var state=JSON.parse(decodeURIComponent('__STATE__'));
+var lib=state.library;
+var cards=[], groups=null, reading=false, generation=0;
+var pictures=new Map(),payload='',showFields=false,manual=false;
+el('changeFields').onclick=function(){
+  showFields=!showFields;
+  el('changeFields').setAttribute('aria-expanded',String(showFields));
+  el('changeFields').textContent=showFields?'Hide fields':'Change fields';
+  el('columns').hidden=!showFields;
+};
+function closeWith(data){document.location='pebblejs://close#'+encodeURIComponent(JSON.stringify(data))}
+el('connection').textContent=state.error|| (state.busy?'Transfer pending. Reopen Recall on the watch, then reopen settings.':state.stale?'Showing last known settings. Open Recall on the watch to refresh.':'');
+function storageSize(n){
+  if(n===0)return '0 KB';
+  var mb=n>=1048576, value=n/(mb?1048576:1024);
+  return (value<0.01?'<0.01':String(+value.toFixed(value<10?2:1)))+(mb?' MB':' KB');
+}
+var removed=[],added=[],paste=false,fileText='',drafts=[{},{}];
+function deckSize(pairs){return 80+pairs.reduce(function(n,c){return n+9+unescape(encodeURIComponent(c.join(''))).length;},0)}
+function remaining(){
+  return lib.free+removed.reduce(function(n,d){return n+(d.size||0)},0)-added.reduce(function(n,d){return n+d.size},0);
+}
+var connected=lib&&!state.stale&&!state.busy&&typeof lib.session==='number'&&typeof lib.reminder==='number';
+el('session').value=String(connected?lib.session:1);
+el('swapRating').checked=!!(lib&&lib.swapRating);
+el('reminder').checked=connected&&lib.reminder>=0;
+var start=el('reminder').checked?lib.reminder:540;
+el('clock').value=('0'+Math.floor(start/60)).slice(-2)+':'+('0'+start%60).slice(-2);
+el('when').hidden=!el('reminder').checked;
+function practiceChange(){
+  if(!connected)return null;
+  var parts=el('clock').value.split(':');
+  var time=el('reminder').checked?Number(parts[0])*60+Number(parts[1]):-1;
+  var size=Number(el('session').value);
+  var swapRating=el('swapRating').checked;
+  if(size===lib.session&&time===lib.reminder&&swapRating===!!lib.swapRating)return null;
+  return {action:'practice',session:size,reminder:time,swapRating:swapRating};
+}
+['session','reminder','clock','swapRating'].forEach(function(id){
+  el(id).disabled=!connected;
+  el(id).onchange=function(){el('when').hidden=!el('reminder').checked;renderLibrary();};
+});
+function renderLibrary(){
+  var swapped=el('swapRating').checked, pass=swapped?'Select':'Up', revisit=swapped?'Up':'Select';
+  el('guidePass').textContent=pass;
+  el('guideReturn').textContent=revisit;
+  el('ratingHint').textContent=pass+' passes. '+revisit+' returns to the question. Down retries. Hold Select for the menu.';
+  if(!lib){el('space').textContent='Open Recall on your watch and reopen settings to load your decks.';return}
+  var list=el('library');list.textContent='';
+  el('space').textContent=(lib.decks.length-removed.length+added.length)+' of '+lib.slots+' decks · '+storageSize(remaining())+' free'+(removed.length+added.length?' after saving':'');
+  lib.decks.concat(added).forEach(function(deck){
+    var row=document.createElement('article'), label=document.createElement('span'),button=document.createElement('button');
+    var fresh=added.indexOf(deck)>=0,marked=removed.indexOf(deck)>=0;
+    row.className=fresh?'added':marked?'removed':'';
+    label.textContent=(fresh?'Adding · ':'')+deck.name+' · '+(fresh?deck.cards.length:deck.count)+' cards'+(deck.size?' · '+storageSize(deck.size):'');
+    button.textContent=fresh?'Discard':marked?'Undo':'Remove';
+    button.disabled=state.busy||state.stale;
+    button.onclick=function(){
+      if(fresh)added.splice(added.indexOf(deck),1);
+      else if(marked)removed.splice(removed.indexOf(deck),1);
+      else removed.push(deck);
+      renderLibrary();preview();
+    };
+    row.appendChild(label);row.appendChild(button);list.appendChild(row);
+  });
+  var practice=practiceChange();
+  el('commit').hidden=!removed.length&&!added.length&&!practice;
+  el('save').disabled=!!practice&&!isFinite(practice.reminder);
+  var changes=[];
+  if(practice)changes.push("Update practice settings");
+  if(added.length)changes.push('Add '+added.length+' deck'+(added.length===1?'':'s'));
+  if(removed.length)changes.push('Delete '+removed.length+' deck'+(removed.length===1?'':'s')+' and review history');
+  el('summary').textContent=changes.join(' · ')+'. Keep Recall open on your watch.';
+}
+renderLibrary();
+el('save').onclick=function(){
+  var changes=removed.map(function(d){return {action:'remove',token:d.token}}).concat(added);
+  var practice=practiceChange();
+  if(practice)changes.unshift(practice);
+  if(!changes.length||state.busy||state.stale||el('save').disabled)return;
+  el('save').disabled=true;
+  closeWith({changes:changes});
+};
+function switchMode(next){
+  if(next===paste||reading)return;
+  drafts[+paste]={name:el('name').value,front:el('front').value,back:el('back').value,header:el('header').checked};
+  paste=next;resetReview(false);
+  var draft=drafts[+paste];
+  el('name').value=draft.name||'My cards';el('front').value=draft.front||1;el('back').value=draft.back||2;el('header').checked=!!draft.header;
+  el('pastePanel').hidden=!paste;el('filePanel').hidden=paste;
+  el('pasteMode').setAttribute('aria-pressed',String(paste));el('fileMode').setAttribute('aria-pressed',String(!paste));
+  preview();
+}
+el('fileMode').onclick=function(){switchMode(false)};
+el('pasteMode').onclick=function(){switchMode(true)};
+var exclusions=[new Set(),new Set()],pageStart=0,drawPage=null;
+var ranges=__FONT_RANGES__,affectedOnly=false;
+function unsupported(text){
+  var missing=new Set();
+  for(var ch of text){
+    var cp=ch.codePointAt(0);
+    if(cp<128)continue;
+    var lo=0,hi=ranges.length;
+    while(lo<hi){
+      var mid=(lo+hi)>>1;
+      if(ranges[mid][1]<cp)lo=mid+1;else hi=mid;
+    }
+    if(lo===ranges.length||ranges[lo][0]>cp)missing.add(ch);
+  }
+  return Array.from(missing);
+}
+function examples(chars){
+  return chars.slice(0,5).map(function(ch){
+    return ch+' (U+'+ch.codePointAt(0).toString(16).toUpperCase().padStart(4,'0')+')';
+  }).join(', ')+(chars.length>5?' …':'');
+}
+el('affected').onclick=function(){
+  affectedOnly=!affectedOnly;pageStart=0;el('findCards').value='';drawPage();
+};
+function resetReview(clear){
+  affectedOnly=false;
+  if(clear)exclusions[+paste].clear();
+  pageStart=0;el('findCards').value='';
+}
+el('restore').onclick=function(){exclusions[+paste].clear();preview()};
+el('prev').onclick=function(){pageStart=Math.max(pageStart-6,0);drawPage();el('review').scrollIntoView()};
+el('next').onclick=function(){pageStart+=6;drawPage();el('review').scrollIntoView()};
+function preview(){
+  el('unicode').hidden=el('review').hidden=el('paging').hidden=true;
+  drawPage=null;
+  el('send').disabled=true;
+  el('preview').textContent='';
+  el('skipped').hidden=true;el('examples').textContent='';
+  el('cost').textContent='';
+  var pkg=paste?null:groups, text=paste?el('source').value:fileText;
+  cards=[];el('sample').textContent=el('status').textContent='';
+  el('details').hidden=reading||(!pkg&&!text.trim());
+  if(el('details').hidden)return;
+  el('headerLabel').hidden=!!pkg;
+  el('changeFields').hidden=!pkg;
+  el('columns').hidden=!!pkg&&!showFields;
+  el('imagePanel').hidden=!pkg;el('features').hidden=true;
+  el('frontTitle').textContent=pkg?'Front field':'Front column';
+  el('backTitle').textContent=pkg?'Back field':'Back column';
+  try {
+    var front=+el('front').value-1, back=+el('back').value-1;
+    var rows=pkg && (+el('group').value===-1?groups.flatMap(function(g){return g.rows}).sort(function(a,b){return a.order-b.order}):groups[+el('group').value].rows);
+    if(pkg){
+      var flags=new Set();
+      rows.forEach(function(row){
+        if(row.map)row.map.flags.forEach(function(f){flags.add(f)});
+        else flags.add("custom layout");
+      });
+      if(flags.size){
+        el('features').hidden=false;
+        el('features').textContent='Simplified for the watch. The preview omits '+Array.from(flags).join(', ')+'. Check the questions and answers before saving.';
+      }
+    }
+    var result=pkg?prepareCards(rows,front,back,el("images").checked?pictures:null,manual,exclusions[+paste]):parseDeck(text,front,back,el('header').checked,exclusions[+paste]);
+    cards=result.cards;
+    payload=result.binary;
+    el('imagePanel').hidden=!pkg||!result.hasImages;
+    el('status').textContent=cards.length+(cards.length===1?' card ready.':' cards ready.');
+    if(result.skipped){
+      el('skipped').hidden=false;
+      el('why').textContent='Why '+result.skipped+(result.skipped===1?' card was':' cards were')+' skipped';
+      result.issues.forEach(function(issue){
+        var group=document.createElement('section'),reason=document.createElement('h3');
+        group.className='issue';
+        var parts=issue.reason.split('. ');
+        reason.textContent=parts.shift()+' · '+issue.count+(issue.count===1?' card':' cards');
+        group.appendChild(reason);
+        if(parts.length){
+          var fix=document.createElement('p');
+          fix.textContent=parts.join('. ');group.appendChild(fix);
+        }
+        issue.examples.forEach(function(example){
+          group.appendChild(sampleCard('section','Example · '+example.source,example.question,example.answer));
+        });
+        el('examples').appendChild(group);
+      });
+    }
+    var missingChars=new Set(),affectedCount=0;
+    result.candidates.forEach(function(item){
+      item.missing=unsupported(item.a+item.b);
+      if(item.ignored||!item.missing.length)return;
+      affectedCount++;
+      item.missing.forEach(function(ch){missingChars.add(ch)});
+    });
+    if(!affectedCount)affectedOnly=false;
+    var nameChars=unsupported(el('name').value);
+    el('unicode').hidden=!affectedCount&&!nameChars.length;
+    el('affected').hidden=!affectedCount;
+    el('missingText').textContent=(affectedCount?affectedCount+(affectedCount===1?' card uses ':' cards use ')+examples(Array.from(missingChars))+'. These characters may appear as boxes on the watch. Cards stay included unless you tap Ignore. ':'')+(nameChars.length?'The deck name contains characters the watch may not show. '+examples(nameChars):'');
+    var excluded=result.candidates.length-cards.length;
+    if(excluded)el('status').textContent+=' '+excluded+' ignored.';
+    el('restore').hidden=!excluded;
+    if(result.previews.size)el('status').textContent+=' '+result.previews.size+' image'+(result.previews.size===1?'':'s')+' · '+storageSize(payload.length)+'.';
+    if(result.missing)el('status').textContent+=' '+result.missing+' missing or unsupported image references.';
+    if(result.sounds)el('status').textContent+=' Sound is skipped.';
+    function side(node,text,pic){
+      if(pic){var thumb=document.createElement('img');thumb.src=pic.preview;thumb.alt='Card image';node.appendChild(thumb);}
+      if(text){var span=document.createElement('span');span.textContent=text;node.appendChild(span);}
+    }
+    function sampleCard(tag,title,question,answer,item){
+      var box=document.createElement(tag),heading=document.createElement('header'),fields=document.createElement('dl');
+      box.className='cardSample';heading.textContent=title;
+      if(item){
+        var action=document.createElement('button');
+        if(item.ignored)box.className+=' ignored';
+        action.textContent=item.ignored?'Include':'Ignore';
+        action.onclick=function(){
+          var ignored=exclusions[+paste];
+          if(item.ignored)ignored.delete(item.id);else ignored.add(item.id);
+          preview();
+        };
+        heading.appendChild(action);
+      }
+      box.appendChild(heading);
+      if(item&&item.missing.length){
+        var note=document.createElement('small');note.className='glyphNote';
+        note.textContent='May appear as boxes · '+examples(item.missing);box.appendChild(note);
+      }
+      box.appendChild(fields);
+      [question,answer].forEach(function(text,i){
+        var label=document.createElement('dt'),value=document.createElement('dd');
+        label.textContent=i?'Answer':'Question';
+        if(tag==='section'&&text==='[empty]'){
+          var empty=document.createElement('em');empty.textContent='Empty';value.appendChild(empty);
+        }else side(value,text,item&&item.pics[i]);
+        fields.appendChild(label);fields.appendChild(value);
+      });
+      return box;
+    }
+    drawPage=function(){
+      el('preview').textContent='';
+      el('review').hidden=!result.candidates.length;
+      el('findCards').hidden=result.candidates.length<=6;
+      var query=el('findCards').hidden?'':(el('findCards').value||'').toLowerCase().trim();
+      el('affected').textContent=affectedOnly?'Show all cards':'Show affected cards';
+      var matches=[];
+      result.candidates.forEach(function(c,i){
+        if(affectedOnly&&!c.missing.length)return;
+        if(!query||(c.a+' '+c.b).toLowerCase().indexOf(query)>=0)matches.push(i);
+      });
+      if(pageStart>=matches.length)pageStart=0;
+      var end=Math.min(pageStart+6,matches.length);
+      el('sample').textContent=matches.length?'Cards '+(pageStart+1)+'–'+end+' of '+matches.length:'No matching cards';
+      matches.slice(pageStart,end).forEach(function(i){
+        var item=result.candidates[i];
+        el('preview').appendChild(sampleCard('li','Card '+(i+1),item.a,item.b,item));
+      });
+      el('paging').hidden=matches.length<=6;
+      el('prev').disabled=!pageStart;el('next').disabled=end>=matches.length;
+    };
+    drawPage();
+    var name=el('name').value.trim();
+    var free=lib?remaining():0;
+    var size=deckSize(cards)+payload.length;
+    var duplicate=lib&&lib.decks.concat(added).some(function(d){return removed.indexOf(d)<0&&d.name.toLowerCase()===name.toLowerCase()});
+    var legacyLimit=!(lib&&lib.block)&&(cards.length>25||size-80-7*cards.length>530||cards.some(function(c){return unescape(encodeURIComponent(c.join(""))).length>52}));
+    var longName=unescape(encodeURIComponent(name)).length>63;
+    var problem=!lib||state.stale?'Open Recall on your watch and reopen settings to check space.':duplicate?'That deck name is in use. Choose another.':longName?'Shorten the deck name.':lib.decks.length-removed.length+added.length>=lib.slots?'Remove a deck to free a slot.':size>free?'Not enough space. This deck needs '+storageSize(size)+' and your watch has '+storageSize(free)+' free.':legacyLimit?'This watch supports up to 25 short cards per deck.':'';
+    el('cost').textContent=!cards.length?'':problem||'Deck size · '+storageSize(size);
+    el('send').textContent=cards.length?'Add '+cards.length+(cards.length===1?' card':' cards')+' to list':'Add to list';
+    el('send').disabled=state.busy||!!problem||!cards.length||cards.length>20000||!name||front===back;
+  }catch(e){el('status').textContent=e.message}
+}
+function selectGroup(){
+  var name=+el('group').value===-1?el('file').dataset.title:groups[+el('group').value].name.split('::').pop().trim();
+  name=Array.from(name).slice(0,63).join('');
+  while(unescape(encodeURIComponent(name)).length>63)name=Array.from(name).slice(0,-1).join('');
+  el('name').value=name;
+  manual=false;
+  var first=groups[Math.max(0,+el('group').value)].rows[0].map;
+  el('front').value=first&&first.valid?first.front+1:1;
+  el('back').value=first&&first.valid&&!first.cloze?first.back+1:(+el('front').value===1?2:1);
+  preview();
+}
+document.oninput=function(e){
+  if(e&&e.target===el('findCards')){pageStart=0;if(drawPage)drawPage();return;}
+  if(e&&e.target===el('source'))resetReview(true);
+  if(e&&[el('header'),el('group'),el('front'),el('back')].indexOf(e.target)>=0)resetReview(false);
+  if(e&&groups&&!paste&&(e.target===el('front')||e.target===el('back')))manual=true;
+  if(e&&[el('session'),el('reminder'),el('clock'),el('swapRating')].indexOf(e.target)>=0){e.target.onchange();return;}
+  if(e&&e.target===el('group'))selectGroup();
+  else preview();
+};
+el('group').onchange=selectGroup;
+function readPackage(buffer,done){
+  if(typeof WebAssembly==='undefined'||typeof Worker==='undefined'){
+    done('WebAssembly or workers are unavailable. Use an Anki text export.');return;
+  }
+  var worker, url, timer;
+  function finish(error,data){
+    clearTimeout(timer);
+    if(worker)worker.terminate();
+    if(url)URL.revokeObjectURL(url);
+    done(error,data);
+  }
+  try{
+    url=URL.createObjectURL(new Blob([el('workerSource').textContent],{type:'text/javascript'}));
+    worker=new Worker(url);
+    worker.onmessage=async function(e){
+      clearTimeout(timer);
+      if(e.data.files&&e.data.files.length){
+        el('loading').textContent='Preparing images…';
+        pictures=await convertImages(e.data.files);
+      }
+      finish(e.data.error,e.data.groups);
+    };
+    worker.onerror=function(){finish('This phone could not run the package reader. Try a text export.')};
+    timer=setTimeout(function(){finish('Reading took too long. Try a smaller deck.')},20000);
+    worker.postMessage(buffer,[buffer]);
+  }catch(error){finish('Package reader unavailable. Use an Anki text export.')}
+}
+el('file').onchange=function(){
+  var file=this.files[0]; if(!file)return;
+  var id=++generation, apkg=/\.apkg$/i.test(file.name);
+  resetReview(true);groups=null;reading=true;cards=[];pictures=new Map();payload='';
+  el('images').checked=true;
+  if(showFields)el('changeFields').onclick();
+  el('groupLabel').hidden=true;
+  fileText='';el('header').checked=false;el('front').value=1;el('back').value=2;el('pasteMode').disabled=true;
+  el('loading').textContent='Reading file…';
+  el('file').disabled=true;
+  preview();
+  function done(error,data){
+    if(generation!==id)return;
+    reading=false;el('file').disabled=false;
+    el('pasteMode').disabled=false;el('loading').textContent=error||'';if(error)el('file').value='';
+    if(error)return;
+  
+    if(!apkg){fileText=data;el('name').value=file.name.replace(/\.[^.]+$/,'').slice(0,63);if(!data.trim())el('loading').textContent='This file is empty.';preview();return;}
+    groups=data;
+    el('groupLabel').hidden=groups.length<2;
+    el('group').textContent='';
+    if(groups.length>1){
+      el('file').dataset.title=file.name.replace(/\.apkg$/i,'');
+      var all=document.createElement('option');
+      all.textContent='All '+groups.length+' decks together';all.value='-1';el('group').appendChild(all);
+    }
+    groups.forEach(function(group,i){
+      var opt=document.createElement('option');
+      opt.textContent=group.name+' ('+group.rows.length+')';opt.value=i;el('group').appendChild(opt);
+    });
+    el('front').value=1;el('back').value=2;
+    selectGroup();
+  }
+  if(file.size>(apkg?64*1024*1024:2000000)){done(apkg?'Choose an APKG under 64 MB.':'Choose a text export under 2 MB.');return}
+  var r=new FileReader();
+  r.onload=function(){if(apkg)readPackage(r.result,done);else done(null,r.result)};
+  r.onerror=function(){done('Could not read the file. Try another export.')};
+  if(apkg)r.readAsArrayBuffer(file);else r.readAsText(file);
+};
+el('send').onclick=function(){
+  if(el('send').disabled)return;
+  added.push({name:el('name').value.trim(),cards:cards,block:!!lib.block,size:deckSize(cards)+payload.length,media:payload?btoa(payload):"",mediaSize:payload.length});
+  resetReview(true);if(paste)el('source').value='';
+  else {fileText='';groups=null;el('file').value='';el('loading').textContent='';el('groupLabel').hidden=true;}
+  el('name').value='My cards';el('front').value=1;el('back').value=2;el('header').checked=false;
+  renderLibrary();preview();
+  el('library').scrollIntoView({block:'end'});
+};
+</script></html>

@@ -1,0 +1,71 @@
+{
+  "name": "recall",
+  "author": "fsargent",
+  "version": "1.19.0",
+  "keywords": [
+    "pebble-app"
+  ],
+  "private": true,
+  "dependencies": {},
+  "pebble": {
+    "displayName": "Recall",
+    "uuid": "86cbed96-adcf-43c8-a535-87dfdaebae13",
+    "sdkVersion": "3",
+    "capabilities": [
+      "configurable"
+    ],
+    "enableMultiJS": true,
+    "targetPlatforms": [
+      "emery",
+      "flint",
+      "gabbro"
+    ],
+    "watchapp": {
+      "watchface": false
+    },
+    "messageKeys": [
+      "Index",
+      "Front",
+      "Back",
+      "Count",
+      "Title",
+      "Token",
+      "Ack",
+      "Hidden",
+      "Free",
+      "Slots",
+      "Total",
+      "Revision",
+      "Now",
+      "State",
+      "Block",
+      "Size",
+      "Session",
+      "Reminder",
+      "Media",
+      "Color",
+      "SwapRating"
+    ],
+    "resources": {
+      "media": [
+        {
+          "type": "font",
+          "name": "FONT_UNICODE_18",
+          "file": "DejaVuSans.ttf",
+          "extended": true
+        },
+        {
+          "type": "raw",
+          "name": "CARDS",
+          "file": "cards.bin"
+        },
+        {
+          "type": "bitmap",
+          "name": "MENU_ICON",
+          "file": "images/menu_icon.png",
+          "menuIcon": true
+        }
+      ]
+    }
+  }
+}
