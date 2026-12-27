@@ -1,0 +1,40 @@
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Scheduler, transfers and Anki imports
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Generate decks and run C and JavaScript tests
+        run: sh tests/run.sh
+      - name: Generate legacy and current Anki packages
+        run: |
+          python -m pip install anki==26.11
+          python tests/anki-fixtures.py
+      - name: Test settings and imports in headless Chrome
+        run: |
+          npm install --prefix build/browser-test --ignore-scripts playwright-core@1.66.1
+          NODE_PATH="$PWD/build/browser-test/node_modules" node tests/apkg.cjs
