@@ -126,7 +126,9 @@ static int available(void) {
   return budget > 0 ? budget : 0;
 }
 static const char *names[] = {"French", "Spanish", "Italian", "Capitals",
-                              "Recall guide"};
+                              "Recall guide", "Flags"};
+#define FLAGS_TOKEN (2147483647 - 5)
+static bool seed_deck(int source, int slot, int n);
 static Window *window;
 static Layer *root;
 static enum {
@@ -153,12 +155,20 @@ static GBitmap *picture;
 static int picture_top, caption_top;
 typedef struct {
   int bank, offset, page, len;
+  ResHandle resource;
   uint8_t data[256];
 } ImageReader;
 static int read_pixel_byte(ImageReader *r) {
   if (r->offset / 256 != r->page) {
     r->page = r->offset / 256;
-    r->len = persist_read_data(IMAGE_KEY(r->bank, r->page), r->data, 256);
+    if (r->resource) {
+      int start = r->page * 256;
+      int left = (int)resource_size(r->resource) - start;
+      r->len = left > 0 ? (int)resource_load_byte_range(
+          r->resource, start, r->data, left < 256 ? left : 256) : 0;
+    } else {
+      r->len = persist_read_data(IMAGE_KEY(r->bank, r->page), r->data, 256);
+    }
   }
   int at = r->offset++ % 256;
   return at < r->len ? r->data[at] : -1;
@@ -175,6 +185,13 @@ static void load_picture(int bank, char *side) {
   if (*end != ';')
     return;
   ImageReader r = {.bank = bank, .offset = offset, .page = -1};
+  // Bundled pictures share the importer format without consuming deck storage.
+  if (library[deck].token == FLAGS_TOKEN && offset < 100) {
+    r.resource = resource_get_handle(RESOURCE_ID_FLAGS);
+    int index = offset + PBL_IF_COLOR_ELSE(0, 100);
+    if (resource_load_byte_range(r.resource, index * 4, (uint8_t *)&r.offset, 4) != 4)
+      return;
+  }
   int w = read_pixel_byte(&r), h = read_pixel_byte(&r),
       color = read_pixel_byte(&r);
   if (w < 1 || h < 1 || w > 144 || h > 96 || color != PBL_IF_COLOR_ELSE(1, 0))
@@ -1275,6 +1292,21 @@ static void inbox(DictionaryIterator *it, void *unused) {
     ack(-1, t);
     return; // duplicate commit or removal
   }
+  if (i == -5) {
+    if (t < FLAGS_TOKEN) {
+      ack(-2, t);
+      return;
+    }
+    int source = 2147483647 - t;
+    if (empty < 0 || !seed_deck(source, empty, source == 4 ? 8 : 100)) {
+      ack(-3, t);
+      return;
+    }
+    deck = empty;
+    finish("Added");
+    ack(-1, t);
+    return;
+  }
   if (i == -3) {
     ack(-1, t);
     return;
@@ -1354,7 +1386,7 @@ static bool seed_deck(int source, int slot, int n) {
   ResHandle r = resource_get_handle(RESOURCE_ID_CARDS);
   int room = available() - (int)sizeof(Deck);
   for (int i = 0; i < n; i += 4) {
-    int first = source * 100 + i, end = first + (n - i < 4 ? n - i : 4);
+    int first = (source == 5 ? 416 : source * 100) + i, end = first + (n - i < 4 ? n - i : 4);
     uint16_t from = 0, to = resource_size(r);
     resource_load_byte_range(r, first * 2, (uint8_t *)&from, 2);
     resource_load_byte_range(r, end * 2, (uint8_t *)&to, 2);
@@ -1394,7 +1426,7 @@ static bool seed_deck(int source, int slot, int n) {
   if (persist_write_data(metadata(slot), &d, sizeof(d)) != sizeof(d))
     goto fail;
   library[slot] = d;
-  if (n == 100)
+  if (source < 4 && n == 100)
     for (int j = 0; j < 4; j++)
       persist_delete(10 + 4 * source + j);
   return true;
@@ -1402,7 +1434,7 @@ fail:
   clear_blocks(d.bank);
   return false;
 }
-static void preload(void) {
+static void preload_original(void) {
   int seeded = persist_read_int(SEEDED_KEY);
   for (int i = 0; i < SLOTS; i++) {
     if (library[i].count && library[i].token == GUIDE_TOKEN) {
@@ -1445,6 +1477,26 @@ static void preload(void) {
       seed_deck(source, slot, 100);
   }
   persist_write_int(SEEDED_KEY, 2);
+}
+
+static void preload(void) {
+  preload_original();
+  if (persist_read_int(SEEDED_KEY) >= 3)
+    return;
+  int slot = -1;
+  for (int j = 0; j < SLOTS; j++) {
+    if (library[j].count && (library[j].token == FLAGS_TOKEN ||
+                             !strcmp(library[j].name, names[5]))) {
+      slot = -1;
+      break;
+    }
+    if (!library[j].count && slot < 0)
+      slot = j;
+  }
+  if (slot >= 0)
+    seed_deck(5, slot, 100);
+  // If full, the user can add Flags later from settings.
+  persist_write_int(SEEDED_KEY, 3);
 }
 
 int main(void) {

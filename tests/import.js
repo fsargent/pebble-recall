@@ -328,3 +328,32 @@ assert.deepEqual(pairs("Q|<ul><li>One</li><li>Two</li></ul>"), [
 console.log(
   "Cloze field detection, template warnings, lists and code indentation passed",
 );
+
+// The startup inventory can still be in flight when Settings opens.
+storage.clear();
+sent.length = 0;
+phone.pending = null;
+phone.setTimeout = (fn, ms) => ({fn, ms});
+phone.clearTimeout = (job) => { if (job) job.cancelled = true; };
+handlers.ready();
+handlers.appmessage({payload:{Index:1, Title:"Recall guide", Count:8, Token:2147483643}});
+const requestCount = sent.length;
+handlers.showConfiguration();
+assert.equal(sent.length, requestCount);
+assert.equal(sent.at(-1).Token, 1);
+const deadline = phone.fallback;
+phone.retryQuery.fn();
+assert.equal(sent.at(-1).Token, 1);
+for (const [i, name] of ["French","Spanish","Italian","Capitals","Flags","Travel"].entries()) {
+  const msg = {Index:i+2, Title:name, Count:100, Token:i===5?34:2147483647-(i===4?5:i)};
+  handlers.appmessage({payload:msg});
+  handlers.appmessage({payload:msg});
+}
+assert.ok(deadline.cancelled);
+handlers.appmessage({payload:{Index:0, Slots:16, Free:50000, Block:16}});
+assert.deepEqual(JSON.parse(storage.get("library")).decks.map(d=>d.name),
+  ["Recall guide","French","Spanish","Italian","Capitals","Flags","Travel"]);
+handlers.webviewclosed({response:encodeURIComponent(JSON.stringify({changes:[{action:"restore",token:2147483642}]}))});
+assert.equal(sent.at(-1).Index, -5);
+assert.equal(sent.at(-1).Token, 2147483642);
+console.log("Delayed inventory, duplicate replies and starter restore passed");

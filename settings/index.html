@@ -81,6 +81,9 @@ article.added span{color:#8debc2}article button{min-height:44px}
 </section>
 <h2>Decks</h2>
 <p id=space></p><section id=library></section>
+<details id=starters hidden><summary>Add starter decks</summary>
+<small>Restored decks start with a fresh review history.</small>
+<section id=availableDecks></section></details>
 <h2>Import a deck</h2>
 <div id=modes role=group aria-label="Import method">
 <button id=fileMode aria-pressed=true>Choose file</button><button id=pasteMode aria-pressed=false>Paste text</button></div>
@@ -121,6 +124,7 @@ article.added span{color:#8debc2}article button{min-height:44px}
 function el(id){return document.getElementById(id)}
 var state=JSON.parse(decodeURIComponent('__STATE__'));
 var lib=state.library;
+var starters=__STARTERS__;
 var cards=[], groups=null, reading=false, generation=0;
 var pictures=new Map(),payload='',showFields=false,manual=false;
 el('changeFields').onclick=function(){
@@ -130,7 +134,7 @@ el('changeFields').onclick=function(){
   el('columns').hidden=!showFields;
 };
 function closeWith(data){document.location='pebblejs://close#'+encodeURIComponent(JSON.stringify(data))}
-el('connection').textContent=state.error|| (state.busy?'Transfer pending. Reopen Recall on the watch, then reopen settings.':state.stale?'Showing last known settings. Open Recall on the watch to refresh.':'');
+el('connection').textContent=state.error|| (state.busy?'Transfer pending. Reopen Recall on the watch, then reopen settings.':state.stale?'Couldn’t refresh decks. Keep Recall open on the watch, then reopen Settings.':'');
 function storageSize(n){
   if(n===0)return '0 KB';
   var mb=n>=1048576, value=n/(mb?1048576:1024);
@@ -173,7 +177,7 @@ function renderLibrary(){
     var row=document.createElement('article'), label=document.createElement('span'),button=document.createElement('button');
     var fresh=added.indexOf(deck)>=0,marked=removed.indexOf(deck)>=0;
     row.className=fresh?'added':marked?'removed':'';
-    label.textContent=(fresh?'Adding · ':'')+deck.name+' · '+(fresh?deck.cards.length:deck.count)+' cards'+(deck.size?' · '+storageSize(deck.size):'');
+    label.textContent=(fresh?'Adding · ':'')+deck.name+' · '+(deck.cards?deck.cards.length:deck.count)+' cards'+(deck.size?' · '+storageSize(deck.size):'');
     button.textContent=fresh?'Discard':marked?'Undo':'Remove';
     button.disabled=state.busy||state.stale;
     button.onclick=function(){
@@ -184,6 +188,22 @@ function renderLibrary(){
     };
     row.appendChild(label);row.appendChild(button);list.appendChild(row);
   });
+  var available=el('availableDecks');
+  available.textContent='';
+  starters.forEach(function(d){
+    if(lib.decks.concat(added).some(function(x){
+      return x.token===d.token||x.name.toLowerCase()===d.name.toLowerCase();
+    }))return;
+    var row=document.createElement('article'),label=document.createElement('span'),add=document.createElement('button');
+    var full=lib.decks.length-removed.length+added.length>=lib.slots;
+    var fits=d.size<=remaining();
+    label.textContent=d.name+' · '+d.count+' cards · '+storageSize(d.size);
+    add.textContent=full?'No slot':!fits?'No space':'Add';
+    add.disabled=state.busy||state.stale||full||!fits;
+    add.onclick=function(){added.push(d);renderLibrary();preview();};
+    row.appendChild(label);row.appendChild(add);available.appendChild(row);
+  });
+  el('starters').hidden=!available.children.length;
   var practice=practiceChange();
   el('commit').hidden=!removed.length&&!added.length&&!practice;
   el('save').disabled=!!practice&&!isFinite(practice.reminder);

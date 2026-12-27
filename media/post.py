@@ -17,8 +17,8 @@ svg = ['''<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org
 <g font-size="33" font-weight="bold">
 <text x="58" y="392" fill="#93e9c4">Anki .apkg imports</text>
 <text x="58" y="440" fill="#f5b598">FSRS-7 spaced repetition</text></g>
-<g fill="#bed4cc" font-size="27"><text x="58" y="530">400 sample cards across French,</text>
-<text x="58" y="568">Spanish, Italian and world capitals.</text></g>''']
+<g fill="#bed4cc" font-size="27"><text x="58" y="530">500 cards across three languages,</text>
+<text x="58" y="568">world flags and capitals.</text></g>''']
 for i,(side,label,color) in enumerate([('question','01   Think','#93e9c4'),('answer','02   Flip &amp; grade','#f5b598')]):
     x=575+310*i
     pic=b64encode((root.parent/'store-assets'/'screens'/f'emery_{i+1}_{side}.png').read_bytes()).decode()

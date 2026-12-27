@@ -20,8 +20,24 @@ function openSettings() {
       encodeURIComponent(page.html.replace("__STATE__", safe))
   );
 }
-function query(cursor) {
-  if (!cursor) listing = [];
+var retryQuery, cursorNow;
+function query(cursor, retry) {
+  clearTimeout(retryQuery);
+  if (!cursor && !retry) listing = [];
+  cursorNow = cursor;
+  // Timeout measures inactivity, not total time to read up to 16 decks.
+  if (opening && !retry) {
+    clearTimeout(fallback);
+    fallback = setTimeout(openSettings, 4500);
+  }
+  retryQuery = null;
+  if (!retry || retry < 3) {
+    retryQuery = setTimeout(function () {
+      retryQuery = null;
+      if (listing && !pending && cursorNow === cursor)
+        query(cursor, (retry || 0) + 1);
+    }, 1000);
+  }
   Pebble.sendAppMessage({ Index: -1, Token: cursor });
 }
 // 1024 base64 symbols decode to three 256-byte watch storage segments.
@@ -48,7 +64,9 @@ function send(index) {
   clearTimeout(timer);
   if (!pending || (index === 0 && ++attempts > 3)) return;
   var msg = { Token: pending.token };
-  if (pending.action === "remove") {
+  if (pending.action === "restore") {
+    msg.Index = -5;
+  } else if (pending.action === "remove") {
     msg.Index = -3;
   } else if (pending.action === "practice") {
     msg.Index = -4;
@@ -102,9 +120,11 @@ function resume() {
 Pebble.addEventListener("ready", resume);
 Pebble.addEventListener("showConfiguration", function () {
   opening = true;
-  fallback = setTimeout(openSettings, 2500);
-  if (!pending) query(0);
-  else {
+  fallback = setTimeout(openSettings, 4500);
+  if (!pending) {
+    // Reuse the startup request. Two concurrent walks can lose outbox messages.
+    if (!listing || !retryQuery) query(0);
+  } else {
     attempts = 0;
     send(0);
   }
@@ -122,7 +142,7 @@ Pebble.addEventListener("webviewclosed", function (e) {
   if (!Array.isArray(changes) || !changes.length) return;
   for (var i = 0; i < changes.length; i++) {
     var item = changes[i];
-    if (item.action === "remove") {
+    if (item.action === "remove" || item.action === "restore") {
       if (!item.token) return;
     } else {
       if (
@@ -130,7 +150,7 @@ Pebble.addEventListener("webviewclosed", function (e) {
         (!item.cards || !item.cards.length || item.cards.length > 20000)
       )
         return;
-      item.token = 1 + Math.floor(Math.random() * 2147483646);
+      item.token = 1 + Math.floor(Math.random() * 2147483641);
     }
   }
   data = changes.shift();
@@ -148,6 +168,7 @@ Pebble.addEventListener("appmessage", function (e) {
   var p = e.payload;
   if (!pending && listing && typeof p.Index === "number") {
     if (p.Index > 0) {
+      if (p.Index <= cursorNow) return;
       if (
         !listing.some(function (d) {
           return d.token === p.Token;
@@ -177,6 +198,7 @@ Pebble.addEventListener("appmessage", function (e) {
           slots: p.Slots
         })
       );
+      clearTimeout(retryQuery);
       var decks = listing;
       listing = null;
       // Upgrade saved 1.4 courses once, preserving both phone and watch grades.

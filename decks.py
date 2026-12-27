@@ -15,6 +15,9 @@ assert len(guide) == 8
 for pass_button, return_button in [('Up', 'Select'), ('Select', 'Up')]:
     cards.extend((front, back.format(pass_button=pass_button, return_button=return_button))
                  for front, back in guide)
+flags = rows('flags.tsv', 2)
+assert {name for code, name in flags} == {name for name, capital in rows('capitals.tsv', 2)}
+cards.extend((f'\x01{i};Which country?', name) for i, (_, name) in enumerate(flags))
 header_size = 2 * (len(cards) + 1)
 payload = bytearray()
 offsets = []
@@ -23,7 +26,8 @@ for front, back in cards:
     pair = f'{front}\0{back}\0'.encode()
     assert len(pair) <= 962
     payload.extend(pair)
-(root / 'cards.bin').write_bytes(pack(f'<{len(cards)+1}H', *offsets, header_size + len(payload)) + payload)
+offsets.append(header_size + len(payload))
+(root / 'cards.bin').write_bytes(pack(f'<{len(offsets)}H', *offsets) + payload)
 
 import json
 settings = root.parent / 'settings'
@@ -33,6 +37,13 @@ page = (settings / 'index.html').read_text().replace('/*PARSER*/', image_name + 
 import hashlib
 coverage = json.loads((settings / 'coverage.json').read_text())
 assert coverage['sha256'] == hashlib.sha256((root/'DejaVuSans.ttf').read_bytes()).hexdigest(), 'Run uv run --with fonttools generate-coverage.py'
+starters = []
+for name, first, count in [('French',0,100), ('Spanish',100,100), ('Italian',200,100),
+                           ('Capitals',300,100), ('Recall guide',400,8), ('Flags',416,100)]:
+    size = 80 + count*7 + offsets[first+count] - offsets[first]
+    starters.append(dict(action='restore', name=name, count=count, size=size,
+                         token=2147483647-len(starters)))
+page = page.replace('__STARTERS__', json.dumps(starters))
 page = page.replace('__FONT_RANGES__', json.dumps(coverage['ranges']))
 page = page.replace("/*IMAGES*/", (settings / "images.js").read_text())
 
@@ -43,6 +54,6 @@ worker = '\n;\n'.join((vendor / f).read_text() for f in ('fflate.js','fzstd.js',
 worker += '\n;' + image_name + (settings / 'apkg.js').read_text().replace('__WASM__', b64encode((vendor/'sql.wasm.gz').read_bytes()).decode())
 assert '</script' not in worker.lower()
 licenses = '\n'.join(p.read_text() for p in sorted(vendor.glob('*.LICENSE')))
-licenses += '\n' + (root/'LICENSE_DEJAVU').read_text()
+licenses += '\n' + (root/'LICENSE_DEJAVU').read_text() + '\n' + (root/'LICENSE_FLAG_ICONS').read_text()
 page = page.replace('/*WORKER*/', '/*\n' + licenses + '\n*/\n' + worker)
 (root.parent / 'src/pkjs/page.json').write_text(json.dumps({'html': page}))

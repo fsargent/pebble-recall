@@ -1,7 +1,7 @@
 {
   "name": "recall",
   "author": "fsargent",
-  "version": "1.19.0",
+  "version": "1.20.0",
   "keywords": [
     "pebble-app"
   ],
@@ -61,6 +61,11 @@
           "type": "raw",
           "name": "CARDS",
           "file": "cards.bin"
+        },
+        {
+          "type": "raw",
+          "name": "FLAGS",
+          "file": "flags.bin"
         },
         {
           "type": "bitmap",

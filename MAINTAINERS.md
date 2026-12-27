@@ -5,7 +5,7 @@ Start with the [README](README.md) for current controls and setup. Check `packag
 ## Decisions worth preserving
 
 - Target Pebble Time 2 (`emery`), Round 2 (`gabbro`) and 2 Duo (`flint`). Check round edges, monochrome contrast and the launcher icon in both themes.
-- Keep the watch focused on decks. Put reminders, session size, rating layout and imports in the phone settings. Stage edits until **Save changes**. The starter decks are removable and should stay removed after upgrades.
+- Keep the watch focused on decks. Put reminders, session size, rating layout and imports in the phone settings. Stage edits until **Save changes**. The starter decks are removable. Only restore missing ones on request. The Flags deck was added once in 1.20. Its image index follows the stable order of `resources/flags.tsv`. See `generate-flags.py` to rebuild the bundled artwork.
 - A short question can be revealed and passed with two taps of Up. Arrows indicate manual scrolling and thumbs indicate grading. Holding Select opens the menu. Keep the guide, button hints and both rating layouts in sync. The session limit controls unseen cards independently of FSRS.
 - Import full decks that fit. Show the size in KB or MB and explain skipped cards with examples. Keep the distinction between an omitted image, an empty field and a rejected card. Check decomposed accents as well as precomposed text. Warn about missing glyphs.
 - Anki imports create separate review histories. No Anki login, server or grade sync is involved. Images are enabled by default. The watch displays one embedded raster per side. Test image-only cards on color and monochrome screens.

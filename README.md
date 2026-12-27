@@ -4,7 +4,9 @@
 
 [Get Recall on the Pebble Appstore](https://apps.repebble.com/5844d90a24b74bd59ef8c434) · [Share feedback or request a feature](https://github.com/fsargent/pebble-recall/issues/new/choose) · [Contribute](CONTRIBUTORS.md)
 
-Flashcards for Pebble with Anki package and text imports and FSRS-7 spaced repetition. Start with the eight-card Recall guide, French, Spanish, Italian or world capitals, or bring your own questions. Practice and reminders run on the watch. No account or web service is required.
+> **Compatibility** — Use Recall only on **Pebble Time 2, Pebble Round 2 or Pebble 2 Duo**. Older Pebbles are unsupported and may lack storage for decks or display colors incorrectly. The 2 Duo uses monochrome images.
+
+Flashcards for Pebble with Anki package and text imports and FSRS-7 spaced repetition. Start with the eight-card Recall guide, French, Spanish, Italian, world capitals or flags, or bring your own questions. Practice and reminders run on the watch. No account or web service is required.
 
 | French question | Answer and rating controls | Imported Anki image |
 | :---: | :---: | :---: |
@@ -14,7 +16,7 @@ Flashcards for Pebble with Anki package and text imports and FSRS-7 spaced repet
 
 | Feature | [Recall](https://apps.repebble.com/5844d90a24b74bd59ef8c434) | [Flashcards by Toaster](https://apps.repebble.com/09dce092397844bda88e4905) | [Koishi](https://apps.repebble.com/64177b1e419fd9053e31a7b5) |
 | --- | --- | --- | --- |
-| Getting started | Import a deck or try languages and capitals | Create and edit cards on your phone | Choose a Japanese kana preset |
+| Getting started | Import a deck or try languages, capitals and flags | Create and edit cards on your phone | Choose a Japanese kana preset |
 | Import formats | Anki `.apkg` (beta), CSV, TSV and pasted text | Anki text exports, CSV and TSV | Customizable sets of 208 hiragana and katakana characters |
 | Review controls | Two grades, Again and Good, with FSRS-7 scheduling | Four grades, Again through Easy, with SM-2 scheduling | Optional taps and swipes on touch models |
 | Media | One embedded image per side, including image-only cards | Read cards aloud on supported watches with a Google Cloud key | Image-based kana, no language pack required |
@@ -36,7 +38,7 @@ Hold **Select** on either side to open the card menu. Choose **Rate** to grade w
 
 Due reviews come first. Again brings the card back in one minute. The first Good schedules ten minutes, then Morse's FSRS-7 scheduler adapts the interval. On the caught-up screen, wait for a review or press Select for another session. Grades save immediately. The compact format rounds saved due times up to the next minute and approximates model values, so intervals can vary slightly after reopening.
 
-Each language has 100 everyday words and phrases with English answers. They are grouped by topic, not frequency. Capitals covers 100 countries. The editable source tables are in resources/.
+Each language has 100 everyday words and phrases with English answers. They are grouped by topic, not frequency. Capitals and Flags cover the same 100 countries. Flags shows a picture first. Flip it to reveal the country. The editable source tables are in resources/.
 
 ## Practice settings
 
@@ -48,7 +50,7 @@ Turn on **Daily reminder** and choose a time on the watch clock. The watch vibra
 
 ## Manage decks
 
-Open Recall on the watch, then open its settings in the Pebble phone app. **Decks** lists every deck with its card count and size. The examples load once and work just like decks you add. Tap **Remove** to mark a deck and its reviews for deletion. **Undo** restores it before you save. Tap **Save changes** once to apply the list and close settings. Deleted decks stay deleted. Recall targets Pebble Time 2, Pebble Round 2 and Pebble 2 Duo.
+Open Recall on the watch, then open its settings in the Pebble phone app. **Decks** lists every deck with its card count and size. The examples load once and work just like decks you add. Use **Add starter decks** to restore individual missing decks with a fresh review history. Tap **Remove** to mark a deck and its reviews for deletion. **Undo** restores it before you save. Tap **Save changes** once to apply the list and close settings. Deleted decks stay deleted. Recall targets Pebble Time 2, Pebble Round 2 and Pebble 2 Duo.
 
 ## Bring your own
 
@@ -83,4 +85,4 @@ The storage estimate includes each card’s review history and the deck name. A 
 
 ## License
 
-Recall is open source under the [GNU Affero General Public License v3.0](LICENSE). The scheduler is adapted from [Morse](https://github.com/fsargent/pebble-morse). [DejaVu Sans](resources/LICENSE_DEJAVU) and the [bundled libraries](settings/vendor/README.md) retain their own licenses.
+Recall is open source under the [GNU Affero General Public License v3.0](LICENSE). The scheduler is adapted from [Morse](https://github.com/fsargent/pebble-morse). [DejaVu Sans](resources/LICENSE_DEJAVU), [flag-icons](resources/LICENSE_FLAG_ICONS) and the [bundled libraries](settings/vendor/README.md) retain their own licenses.

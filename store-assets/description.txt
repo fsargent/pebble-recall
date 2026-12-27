@@ -1,6 +1,6 @@
 Bring Anki decks and pictures to Pebble. Recall opens .apkg files on your phone and runs FSRS-7 spaced repetition on your watch. Tap Up to reveal a short answer and Up again to pass. Missed it? Tap Down and try again in a minute.
 
-Start with an eight-card guide or jump into 400 flashcards covering French, Spanish, Italian and world capitals. You can remove any starter deck.
+Start with an eight-card guide or jump into 500 flashcards covering French, Spanish, Italian, flags and world capitals. You can remove any starter deck.
 
 Bring your own cards
 • Open Recall on the watch, then Settings in the Pebble app. Pick an Anki package, CSV or TSV file, or paste question and answer pairs.

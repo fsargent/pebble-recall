@@ -1,1 +1,1 @@
-First public release for Pebble Time 2, Round 2 and 2 Duo. Import Anki packages with pictures, preview and filter cards, and study with FSRS-7 on the watch. Includes 400 starter cards, a hands-on guide, daily reminders and adjustable rating buttons.
+Practice 100 country flags in color or monochrome. Add missing starter decks from Settings, even after removing them. Recall now retries interrupted deck list requests.
