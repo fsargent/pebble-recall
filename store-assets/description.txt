@@ -1,9 +1,9 @@
-Bring an Anki deck to your Pebble, pictures included. Recall opens .apkg files on your phone and runs FSRS-7 spaced repetition on your watch. Tap Up to reveal a short answer and Up again to pass. Missed it? Tap Down and try again in a minute.
+Bring Anki decks and pictures to Pebble. Recall opens .apkg files on your phone and runs FSRS-7 spaced repetition on your watch. Tap Up to reveal a short answer and Up again to pass. Missed it? Tap Down and try again in a minute.
 
 Start with an eight-card guide or jump into 400 flashcards covering French, Spanish, Italian and world capitals. You can remove any starter deck.
 
 Bring your own cards
-• Open Recall on the watch, then open Settings in the Pebble phone app. Pick an Anki package, CSV or TSV file, or paste question and answer pairs.
+• Open Recall on the watch, then Settings in the Pebble app. Pick an Anki package, CSV or TSV file, or paste question and answer pairs.
 • Keep chapters together or choose a subdeck. Recall recognizes reversed cards and simple fill-in-the-blank cards.
 • Search the preview, ignore individual cards and see why others were skipped. Check for unsupported characters before you save.
 • Include pictures or switch them off to save space. See how much room each deck needs. Keep up to 16 decks, subject to watch storage.
@@ -20,3 +20,6 @@ Flashcards by Toaster | SM-2, four grades and streaks
 Koishi | 208 Japanese kana and optional touch controls
 
 Anki package import is in beta. Recall keeps the first supported picture on each side. Audio, image occlusion and interactive templates aren’t supported. Reviews start fresh on Pebble and don’t sync back to Anki. No Anki account required.
+
+Feedback and feature requests
+https://github.com/fsargent/pebble-recall/issues

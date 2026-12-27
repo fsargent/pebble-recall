@@ -6,6 +6,9 @@
     "pebble-app"
   ],
   "private": true,
+  "license": "AGPL-3.0-only",
+  "repository": "github:fsargent/pebble-recall",
+  "bugs": "https://github.com/fsargent/pebble-recall/issues",
   "dependencies": {},
   "pebble": {
     "displayName": "Recall",

@@ -1,6 +1,8 @@
 # Recall for Pebble
 
-[Get Recall on the Pebble Appstore](https://apps.repebble.com/5844d90a24b74bd59ef8c434)
+[![Tests](https://github.com/fsargent/pebble-recall/actions/workflows/tests.yml/badge.svg)](https://github.com/fsargent/pebble-recall/actions/workflows/tests.yml)
+
+[Get Recall on the Pebble Appstore](https://apps.repebble.com/5844d90a24b74bd59ef8c434) · [Share feedback or request a feature](https://github.com/fsargent/pebble-recall/issues/new/choose) · [Contribute](CONTRIBUTORS.md)
 
 Flashcards for Pebble with Anki package and text imports and FSRS-7 spaced repetition. Start with the eight-card Recall guide, French, Spanish, Italian or world capitals, or bring your own questions. Practice and reminders run on the watch. No account or web service is required.
 
@@ -65,6 +67,12 @@ You can keep up to 16 decks, including examples. The preview shows the space nee
 
 The experimental package reader uses SQLite in WebAssembly inside a local worker. It reads legacy and current Anki templates to identify questions, answers, reversed cards and simple cloze deletions. Unseen cards follow the positions stored in the package. Other cards follow creation order. Manual field selection overrides automatic mapping. Formatting retains line breaks, list items and indentation. The preview flags omitted interactive features and extra fields. Recall does not execute deck scripts or reproduce nested clozes or image occlusion. The importer caps a collection at 20,000 cards and 12 million field characters. It creates independent study cards without transferring Anki scheduling, syncing reviews or backing up to the cloud. Uninstalling can remove progress.
 
+## Help improve Recall
+
+Tell us what you’re studying and what would make practice easier. [Open a GitHub issue](https://github.com/fsargent/pebble-recall/issues/new/choose) for feedback, feature ideas or bugs. A made-up example is perfect for an import problem.
+
+Read the [contributor guide](CONTRIBUTORS.md) for ways to help and the [project notes](MAINTAINERS.md) for design decisions and release checks.
+
 ## Development
 
 With Pebble SDK 4.44 active, run `sh tests/run.sh` (Python 3, Node and a C compiler), then `pebble build` and `pebble install --emulator gabbro`. The build runs decks.py to pack the TSVs and embed the settings page. Run `bash shots.sh emery`, `bash shots.sh gabbro` and `bash shots.sh flint` to capture the five store screenshots for each platform. The capture script uses a separate emulator app ID to keep personal decks out of the gallery, then reinstalls the release build on the emulator. Run `bash media/store.sh` with rsvg-convert installed to generate the two store icons, platform banners and social graphic. Upload the numbered screenshots in order. Store previews come from the listing. CloudPebble installs use the phone's generic app tile.
@@ -73,4 +81,6 @@ For the package integration test, generate fixtures with `uv run --no-project --
 
 The storage estimate includes each card’s review history and the deck name. A deck is listed only after every card arrives. The original single-deck format is read in place. The phone retains a pending transfer locally until the watch acknowledges it. The app requests no network access.
 
-Scheduler adapted from [Morse](https://github.com/fsargent/pebble-morse). See LICENSE for AGPL-3.0 terms.
+## License
+
+Recall is open source under the [GNU Affero General Public License v3.0](LICENSE). The scheduler is adapted from [Morse](https://github.com/fsargent/pebble-morse). [DejaVu Sans](resources/LICENSE_DEJAVU) and the [bundled libraries](settings/vendor/README.md) retain their own licenses.
