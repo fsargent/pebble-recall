@@ -8,6 +8,19 @@ Flashcards for Pebble with Anki package and text imports and FSRS-7 spaced repet
 | :---: | :---: | :---: |
 | ![Bonjour on Pebble Round 2](store-assets/screens/gabbro_1_question.png) | ![Hello with pass and retry controls](store-assets/screens/gabbro_2_answer.png) | ![French flag above the question “Which country?”](store-assets/screens/gabbro_3_image.png) |
 
+## Which Pebble flashcard app fits?
+
+| Feature | [Recall](https://apps.repebble.com/5844d90a24b74bd59ef8c434) | [Flashcards by Toaster](https://apps.repebble.com/09dce092397844bda88e4905) | [Koishi](https://apps.repebble.com/64177b1e419fd9053e31a7b5) |
+| --- | --- | --- | --- |
+| Getting started | Import a deck or try languages and capitals | Create and edit cards on your phone | Choose a Japanese kana preset |
+| Import formats | Anki `.apkg` (beta), CSV, TSV and pasted text | Anki text exports, CSV and TSV | Customizable sets of 208 hiragana and katakana characters |
+| Review controls | Two grades, Again and Good, with FSRS-7 scheduling | Four grades, Again through Easy, with SM-2 scheduling | Optional taps and swipes on touch models |
+| Media | One embedded image per side, including image-only cards | Read cards aloud on supported watches with a Google Cloud key | Image-based kana, no language pack required |
+| Away from your phone | Full imported decks and scheduling on the watch | A subset of cards, with grades synced on reconnect | Built-in kana deck |
+| Daily practice | One reminder and a limit on unseen cards per session | Up to three reminders, goals and streaks | No reminder listed |
+
+The column headings link to each app’s store listing. Recall starts a separate review history on Pebble. It doesn’t sync grades back to Anki.
+
 ## Practice
 
 Use Up and Down to choose a deck. Select opens it. Tap Select to reveal an answer. On short questions, Up and Down also reveal it. Back leaves practice.

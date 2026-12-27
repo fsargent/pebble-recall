@@ -14,7 +14,9 @@ Practice at your pace
 • Arrows mean scroll. Thumbs mean rate. Revisit a question without losing your place on either side. Swap Up and Select when rating if you prefer the middle button.
 • Hold Select to rate before revealing the answer, skip a card for now or hide it until you restore it.
 
-Which flashcard app fits?
-Koishi focuses on Japanese kana. Toaster’s Flashcards offers four grades, SM-2 scheduling and streaks. Recall pairs direct Anki package imports with two grades and FSRS-7, so a quick review can take just two taps.
+Which app fits your study routine?
+Recall | Anki packages with images, FSRS-7 and two grades
+Flashcards by Toaster | SM-2, four grades and streaks
+Koishi | 208 Japanese kana and optional touch controls
 
 Anki package import is in beta. Recall keeps the first supported picture on each side. Audio, image occlusion and interactive templates aren’t supported. Reviews start fresh on Pebble and don’t sync back to Anki. No Anki account required.
