@@ -233,6 +233,7 @@ const { html } = require("../src/pkjs/page.json");
         ),
         true,
       );
+      assert.equal(await page.isVisible("#audioPanel"), false);
       assert.equal(await page.isChecked("#images"), true);
       console.log(
         variant,
@@ -293,6 +294,36 @@ const { html } = require("../src/pkjs/page.json");
         "package, deck selection, text, media warnings, reverse and cloze passed",
       );
     }
+    await page.evaluate(() => { lib.speaker = true; });
+    for (const variant of ["legacy", "modern"]) {
+      await page.setInputFiles("#file", "build/" + variant + ".apkg");
+      await page.waitForFunction(() => !document.querySelector("#file").disabled);
+      assert.equal(await page.isVisible("#audioPanel"), true);
+      assert.equal(await page.isChecked("#audio"), false);
+      const before = await page.evaluate(() => payload.length);
+      await page.check("#audio");
+      await page.waitForFunction(() => !document.querySelector("#audio").disabled);
+      assert.match(await page.textContent("#status"), /1 audio clip/);
+      const deck = await page.evaluate(() => ({cards, size:payload.length}));
+      assert.match(deck.cards[2][0], /^\x02[0-9]+;Perro$/);
+      assert.equal(deck.size, before + 42);
+      await page.uncheck("#audio");
+      assert.equal(await page.evaluate(() => payload.length), before);
+      assert.equal(await page.evaluate(() => cards[2][0]), "Perro");
+    }
+    const mixed = await page.evaluate(() => {
+      const fields = ['[sound:a.wav]', '<img src="dog.png">[sound:a.wav]Dog'];
+      const result = prepareCards([{fields}, {fields,reverse:true}], 0, 1,
+        new Map([["dog.png",{bytes:"pic",preview:"data:"}]]), false, null,
+        new Map([["a.wav",{bytes:"clip"}]]));
+      return {cards:result.cards, payload:result.binary, clips:result.audioCount};
+    });
+    const sound = "\x020;", picture = "\x014;Dog";
+    assert.deepEqual(mixed, {
+      cards: [[sound,sound+picture],[sound+picture,sound]],
+      payload:"clippic", clips:1
+    });
+    console.log("Speaker capability, WAV conversion, audio-only and mixed media passed");
     await page.setInputFiles("#file", {
       name: "bad.apkg",
       mimeType: "application/octet-stream",

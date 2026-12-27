@@ -173,13 +173,126 @@ static int read_pixel_byte(ImageReader *r) {
   int at = r->offset++ % 256;
   return at < r->len ? r->data[at] : -1;
 }
+static const char *notice;
+
+// An audio reference precedes the optional picture reference and plain text.
+static int voice_offset(const char *side) {
+  if (!side || *side != 2) return -1;
+  int offset = 0;
+  const char *p = side + 1;
+  while (*p >= '0' && *p <= '9' && p - side <= 7)
+    offset = offset * 10 + *p++ - '0';
+  return p > side + 1 && *p == ';' ? offset : -1;
+}
+static const char *caption(const char *side) {
+  return voice_offset(side) >= 0 ? strchr(side, ';') + 1 : side;
+}
+
+#ifdef PBL_SPEAKER
+#include "voice.h"
+static struct {
+  ImageReader reader;
+  VoiceDecoder decoder;
+  AppTimer *timer;
+  int left, sent, size, stalls;
+  bool owned;
+  int8_t pcm[320];
+} voice;
+
+static void stop_voice(void) {
+  if (voice.timer) app_timer_cancel(voice.timer);
+  voice.timer = NULL;
+  if (voice.owned) {
+    voice.owned = false;
+    speaker_set_finish_callback(NULL, NULL);
+    speaker_stop();
+  }
+}
+static void voice_finished(SpeakerFinishReason reason, void *context) {
+  voice.owned = false;
+  stop_voice();
+}
+static void pump_voice(void *context) {
+  voice.timer = NULL;
+  // Bound work per callback. Keep any samples the speaker couldn't accept.
+  for (int block = 0; block < 2; block++) {
+    if (voice.sent == voice.size) {
+      if (!voice.left) {
+        speaker_stream_close();
+        return;
+      }
+      voice.sent = voice.size = 0;
+      while (voice.left && voice.size < (int)sizeof(voice.pcm)) {
+        int byte = read_pixel_byte(&voice.reader);
+        if (byte < 0) goto fail;
+        voice.pcm[voice.size++] = voice_sample(&voice.decoder, byte & 15);
+        if (--voice.left) {
+          voice.pcm[voice.size++] = voice_sample(&voice.decoder, byte >> 4);
+          voice.left--;
+        }
+      }
+    }
+    int n = speaker_stream_write(voice.pcm + voice.sent, voice.size - voice.sent);
+    if (!n) {
+      if (++voice.stalls > 100) goto fail;
+      break;
+    }
+    voice.stalls = 0;
+    voice.sent += n;
+    if (voice.sent < voice.size) break;
+    if (!voice.left) {
+      speaker_stream_close();
+      return;
+    }
+  }
+  voice.timer = app_timer_register(10, pump_voice, NULL);
+  if (voice.timer) return;
+fail:
+  stop_voice();
+  notice = "Audio unavailable";
+  layer_mark_dirty(root);
+}
+static void play_voice(const char *side) {
+  int offset = voice_offset(side);
+  if (offset < 0) return;
+  stop_voice();
+  if (speaker_is_muted()) {
+    notice = "Speaker muted";
+    return;
+  }
+  memset(&voice, 0, sizeof(voice));
+  voice.reader.bank = library[deck].bank;
+  voice.reader.offset = offset;
+  voice.reader.page = -1;
+  int lo = read_pixel_byte(&voice.reader);
+  int hi = read_pixel_byte(&voice.reader);
+  voice.left = lo + 256 * hi;
+  if (lo < 0 || hi < 0 || voice.left < 1 || voice.left > 40000 ||
+      !speaker_stream_open(SpeakerPcmFormat_8kHz_8bit, 65)) {
+    notice = "Audio unavailable";
+    return;
+  }
+  voice.owned = true;
+  speaker_set_finish_callback(voice_finished, NULL);
+  pump_voice(NULL);
+}
+static bool can_replay(void) {
+  return voice_offset(previous == QUESTION ? pair : answer) >= 0;
+}
+#else
+static void stop_voice(void) {}
+static void play_voice(const char *side) {}
+static bool can_replay(void) { return false; }
+#endif
+
 // Only the visible side needs a decoded bitmap. Its text stores an offset
 // into the deck's shared image data, so repeated pictures cost space once.
-static void load_picture(int bank, char *side) {
+static void load_picture(int bank, const char *side) {
+  side = caption(side);
   if (side[0] != 1)
     return;
   int offset = 0;
-  char *end = side + 1;
+  const char *end = side + 1;
   while (*end >= '0' && *end <= '9' && end - side <= 8)
     offset = offset * 10 + *end++ - '0';
   if (*end != ';')
@@ -237,6 +350,7 @@ bad:
   picture = NULL;
 }
 static void reset_scroll(void) {
+  stop_voice();
   if (picture) {
     gbitmap_destroy(picture);
     picture = NULL;
@@ -286,7 +400,6 @@ static void read_pair(int bank, int index) {
 bad:
   memcpy(pair, "Read error\0Try again", sizeof("Read error\0Try again"));
 }
-static const char *notice;
 static AppTimer *timer;
 
 static Deck *current(void) { return &library[deck]; }
@@ -481,6 +594,7 @@ static void choose(void) {
     }
     answer = pair + strlen(pair) + 1;
     load_picture(current()->bank, pair);
+    play_voice(pair);
   }
   layer_mark_dirty(root);
 }
@@ -537,9 +651,14 @@ static void card_action(ButtonId b, int step) {
     return;
   }
   if (mode == ACTIONS) {
-    int n = hidden_count ? 4 : 3;
+    int n = 3 + !!hidden_count + can_replay();
     if (b != BUTTON_ID_SELECT) {
       action = (action + step + n) % n;
+      return;
+    }
+    if (can_replay() && action == n - 1) {
+      close_actions();
+      play_voice(mode == QUESTION ? pair : answer);
       return;
     }
     if (action == 0) {
@@ -592,6 +711,7 @@ static void flip_side(void) {
   mode = mode == QUESTION ? ANSWER : QUESTION;
   offset_y = mode == QUESTION ? question_offset : answer_offset;
   load_picture(current()->bank, mode == QUESTION ? pair : answer);
+  play_voice(mode == QUESTION ? pair : answer);
 }
 
 static bool can_rate(void) { return rating || (mode == ANSWER && !travel); }
@@ -764,9 +884,10 @@ static void draw(Layer *layer, GContext *ctx) {
   const char *main = middle, *foot = bottom;
   GColor accent = mode == ANSWER ? GOLD : MINT;
   if (mode == ACTIONS) {
-    const char *items[] = {"Rate", "Skip for now", "Hide forever",
+    const char *items[5] = {"Rate", "Skip for now", "Hide forever",
                            "Restore hidden"};
-    int n = hidden_count ? 4 : 3;
+    int n = 3 + !!hidden_count;
+    if (can_replay()) items[n++] = "Replay audio";
     label(ctx, "Card menu", w >= 200 ? MED : SMALL, h / 6, wide, MINT);
     for (int i = 0; i < n; i++) {
       int mid = y + (2 * i - n + 1) * h / 12 + h / 16;
@@ -844,7 +965,8 @@ static void draw(Layer *layer, GContext *ctx) {
                               : "Card",
              legacy_cache() ? card_id(index_now) + 1 : index_now + 1,
              legacy_cache() ? current()->total : count());
-    main = mode == ANSWER ? answer : pair;
+    main = caption(mode == ANSWER ? answer : pair);
+    if (!*main) main = "Audio";
     if (main[0] == 1) {
       const char *caption = strchr(main, ';');
       main = caption ? caption + 1 : "";
@@ -1017,6 +1139,9 @@ static void inventory(int cursor) {
     dict_write_cstring(out, MESSAGE_KEY_Title, d->name);
   } else {
 
+#ifdef PBL_SPEAKER
+    dict_write_int32(out, MESSAGE_KEY_Speaker, 1);
+#endif
     dict_write_int32(out, MESSAGE_KEY_Color, PBL_IF_COLOR_ELSE(1, 0));
     dict_write_int32(out, MESSAGE_KEY_Session, option);
     dict_write_int32(out, MESSAGE_KEY_SwapRating, swap_rating);

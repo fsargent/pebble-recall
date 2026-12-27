@@ -12,7 +12,7 @@ Bring your own cards
 • Open Recall on the watch, then open Settings in the Pebble phone app. Pick an Anki package, CSV or TSV file, or paste question and answer pairs.
 • Keep chapters together or choose a subdeck. Recall recognizes reversed cards and simple fill-in-the-blank cards.
 • Search the preview, ignore individual cards and see why others were skipped. Check for unsupported characters before you save.
-• Include pictures or switch them off to save space. See how much room each deck needs. Keep up to 16 decks, subject to watch storage.
+• Preview sizes for up to 16 decks. Time 2 and 2 Duo can import and replay Anki recordings up to 5 seconds (experimental).
 
 Practice at your pace
 • Study away from your phone. The watch stores the full decks you import and schedules each review from your answers.
@@ -23,7 +23,7 @@ Practice at your pace
 Which flashcard app fits?
 Koishi focuses on Japanese kana. Toaster’s Flashcards offers four grades, SM-2 scheduling and streaks. Recall pairs direct Anki package imports with two grades and FSRS-7, so a quick review can take just two taps.
 
-Anki package import is in beta. Recall keeps the first supported picture on each side. Audio, image occlusion and interactive templates aren’t supported. Reviews start fresh on Pebble and don’t sync back to Anki. No Anki account required.
+Anki package import is in beta. Recall keeps the first supported picture on each side. Image occlusion and interactive templates aren’t supported. Reviews start fresh on Pebble and don’t sync back to Anki. No Anki account required.
 
 **Gallery order** — question, answer, flag, French deck, card menu. Use the numbered files in store-assets/screens for emery, gabbro and flint. Lead with the actual card so the app makes sense at thumbnail size.
 

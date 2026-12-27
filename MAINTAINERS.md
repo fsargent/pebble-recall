@@ -9,6 +9,7 @@ Start with the [README](README.md) for current controls and setup. Check `packag
 - A short question can be revealed and passed with two taps of Up. Arrows indicate manual scrolling and thumbs indicate grading. Holding Select opens the menu. Keep the guide, button hints and both rating layouts in sync. The session limit controls unseen cards independently of FSRS.
 - Import full decks that fit. Show the size in KB or MB and explain skipped cards with examples. Keep the distinction between an omitted image, an empty field and a rejected card. Check decomposed accents as well as precomposed text. Warn about missing glyphs.
 - Anki imports create separate review histories. No Anki login, server or grade sync is involved. Images are enabled by default. The watch displays one embedded raster per side. Test image-only cards on color and monochrome screens.
+- Audio uses the SDK speaker capability. Keep the Round 2 path silent. Settings converts short recordings to 8 kHz mono IMA ADPCM. The audio marker precedes any image marker, and both use offsets into the same deck media. Test autoplay, replay, rapid flipping, mute, Quiet Time and long clips on speaker hardware before calling playback verified.
 
 ## Code and verification
 

@@ -45,6 +45,7 @@ for name, first, count in [('French',0,100), ('Spanish',100,100), ('Italian',200
                          token=2147483647-len(starters)))
 page = page.replace('__STARTERS__', json.dumps(starters))
 page = page.replace('__FONT_RANGES__', json.dumps(coverage['ranges']))
+page = page.replace("/*AUDIO*/", (settings / "audio.js").read_text())
 page = page.replace("/*IMAGES*/", (settings / "images.js").read_text())
 
 # Bundle the worker locally. The phone only inflates SQLite when opening an APKG.

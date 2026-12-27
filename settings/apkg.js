@@ -260,15 +260,18 @@ function mediaNames(data) {
   }
   return names;
 }
-function pictures(zip, groups) {
+function packageMedia(zip, groups, speaker) {
+  const audio = new Set();
   const wanted = new Set();
   for (const g of groups)
     for (const row of g.rows)
       for (const value of row.fields) {
         const name = imageName(value);
         if (name) wanted.add(name);
+        const sound = speaker && soundName(value);
+        if (sound) audio.add(sound);
       }
-  if (!wanted.size) return [];
+  if (!wanted.size && !audio.size) return [];
   const index = fflate.unzipSync(zip, {
     filter: (e) => e.name === "media" && e.originalSize <= 4194304,
   }).media;
@@ -279,7 +282,7 @@ function pictures(zip, groups) {
     filter: (e) => {
       if (
         !/^\d+$/.test(e.name) ||
-        !wanted.has(names[e.name]) ||
+        (!wanted.has(names[e.name]) && !audio.has(names[e.name])) ||
         e.originalSize > 8388608 ||
         e.originalSize > budget
       )
@@ -293,7 +296,7 @@ function pictures(zip, groups) {
   for (const key of Object.keys(entries)) {
     try {
       const bytes = inflateMedia(entries[key], Math.min(budget, 8388608));
-      files.push([names[key], bytes]);
+      files.push([names[key], bytes, audio.has(names[key])]);
       budget -= bytes.length;
     } catch (e) {
       /* Skip unreadable images, keep the deck. */
@@ -304,7 +307,7 @@ function pictures(zip, groups) {
 
 self.onmessage = async function (event) {
   try {
-    const data = unpack(new Uint8Array(event.data));
+    const data = unpack(new Uint8Array(event.data.buffer));
     if (
       data.length > maxDB ||
       fflate.strFromU8(data.subarray(0, 16)) !== "SQLite format 3\0"
@@ -342,7 +345,7 @@ self.onmessage = async function (event) {
       const groups = readCards(db);
       let files = [];
       try {
-        files = pictures(new Uint8Array(event.data), groups);
+        files = packageMedia(new Uint8Array(event.data.buffer), groups, event.data.speaker);
       } catch (e) {
         /* Text remains usable. */
       }

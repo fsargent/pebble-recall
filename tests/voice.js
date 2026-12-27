@@ -1,0 +1,13 @@
+const assert = require("node:assert/strict");
+const encode = require("../settings/audio");
+const {execFileSync} = require("node:child_process");
+const samples = Float32Array.from({length:8001}, (_,i) => .72*Math.sin(i*.17));
+const encoded = encode(samples);
+const actual = execFileSync("build/test-voice", {input:Buffer.from(encoded.bytes,"latin1")});
+assert.equal(actual.length,samples.length);
+const error = samples.reduce((sum,x,i)=>sum+Math.abs(x-actual.readInt8(i)/128),0);
+assert.ok(error/samples.length < .015);
+assert.equal(encode(new Float32Array(40000)).bytes.length,20002);
+assert.equal(encode(new Float32Array(40001)),null);
+assert.equal(encode([]),null);
+console.log("Phone ADPCM to watch PCM round trip and clip limits passed");

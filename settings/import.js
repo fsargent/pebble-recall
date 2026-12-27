@@ -50,22 +50,23 @@ function parseDeck(text, front, back, header, excluded) {
   );
 }
 
-function prepareCards(rows, defaultFront, defaultBack, images, manual, excluded) {
+function prepareCards(rows, defaultFront, defaultBack, images, manual, excluded, audio) {
   const candidates=[];
   const offsets = new Map(),
     previews = new Map();
   let binary = "",
     missing = 0,
-    sounds = 0,
+    sounds = 0, audioMissing = 0, audioSize = 0, audioCount = 0,
     hasImages = false;
-  function attach(text, img) {
+  function attach(text, img, voice) {
     if (!img) return text;
     if (!offsets.has(img)) {
       offsets.set(img, binary.length);
-      previews.set(binary.length, img.preview);
+      if (voice) { audioSize += img.bytes.length; audioCount++; }
+      else previews.set(binary.length, img.preview);
       binary += img.bytes;
     }
-    return "\x01" + offsets.get(img) + ";" + text;
+    return (voice ? "\x02" : "\x01") + offsets.get(img) + ";" + text;
   }
   function clean(s) {
     return (s || "")
@@ -75,7 +76,7 @@ function prepareCards(rows, defaultFront, defaultBack, images, manual, excluded)
       .replace(/<li\b[^>]*>/gi, "• ")
       .replace(/<\/t[dh]>/gi, "  ")
       .replace(/<[^>]+>/g, "")
-      .replace(/\[sound:[^\]]*\]/g, "")
+      .replace(/\[sound:[^\]]*\]/gi, "")
       .replace(/&nbsp;/g, " ")
       .replace(/&lt;/g, "<")
       .replace(/&gt;/g, ">")
@@ -165,10 +166,14 @@ function prepareCards(rows, defaultFront, defaultBack, images, manual, excluded)
     if (reverse) names.reverse();
     if (names.some(Boolean)) hasImages = true;
     if (/\[sound:|<audio\b/i.test(rawFront + rawBack)) sounds++;
+    const refs = [soundName(rawFront), soundName(rawBack)];
+    if (reverse) refs.reverse();
+    const clips = refs.map(name => audio && name && audio.get(name));
+    if (audio) audioMissing += refs.filter((name, i) => name && !clips[i]).length;
     const pics = names.map((name) => images && name && images.get(name));
     if (images) missing += names.filter((name, i) => name && !pics[i]).length;
-    if ((!a && !pics[0]) || (!b && !pics[1])) {
-      var frontMissing = !a && !pics[0];
+    if ((!a && !pics[0] && !clips[0]) || (!b && !pics[1] && !clips[1])) {
+      var frontMissing = !a && !pics[0] && !clips[0];
       if (
         !a &&
         !b &&
@@ -180,6 +185,8 @@ function prepareCards(rows, defaultFront, defaultBack, images, manual, excluded)
           "Question and answer are empty. Choose different fields or add text to both sides.",
         );
       var side = frontMissing ? "Question" : "Answer";
+      if (refs[frontMissing ? 0 : 1] && audio)
+        return skip(side + " audio is missing, unsupported or longer than five seconds. Include a shorter recording or add text.");
       if (names[frontMissing ? 0 : 1])
         return skip(
           side +
@@ -225,10 +232,15 @@ function prepareCards(rows, defaultFront, defaultBack, images, manual, excluded)
       return skip(
         "Both sides together exceed 0.94 KB. Shorten the text or split the card.",
       );
+    // Two side markers per side can exceed the watch pair buffer.
+    const markers = pics.filter(Boolean).length + clips.filter(Boolean).length;
+    if (markers > 3 && unescape(encodeURIComponent(a+b)).length + 9*markers > 990)
+      return skip("Card text and media references are too long. Shorten this card.");
     const id=card.order || card.source || index;
     const ignored=!!excluded&&excluded.has(id);
-    candidates.push({id,ignored,a,b,pics});
-    if(!ignored)cards.push([attach(a, pics[0]), attach(b, pics[1])]);
+    candidates.push({id,ignored,a,b,pics,clips});
+    if(!ignored)cards.push([a,b].map((text,i) =>
+      attach(attach(text,pics[i]),clips[i],true)));
   });
   return {
     cards,candidates,
@@ -238,11 +250,12 @@ function prepareCards(rows, defaultFront, defaultBack, images, manual, excluded)
     binary,
     previews,
     missing,
-    sounds,
+    sounds, audioMissing, audioSize, audioCount,
     hasImages,
   };
 }
 if (typeof module !== "undefined") {
   var imageName = require("./image-name");
+  var soundName = imageName.soundName;
   module.exports = parseDeck;
 }

@@ -1,1 +1,1 @@
-Practice 100 country flags in color or monochrome. Add missing starter decks from Settings, even after removing them. Recall now retries interrupted deck list requests.
+New Flags deck with 100 countries. Restore missing starter decks in Settings. On Time 2 and 2 Duo, try optional Anki audio import and hold Select to replay a recording. Audio playback is experimental.

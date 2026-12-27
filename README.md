@@ -19,7 +19,7 @@ Flashcards for Pebble with Anki package and text imports and FSRS-7 spaced repet
 | Getting started | Import a deck or try languages, capitals and flags | Create and edit cards on your phone | Choose a Japanese kana preset |
 | Import formats | Anki `.apkg` (beta), CSV, TSV and pasted text | Anki text exports, CSV and TSV | Customizable sets of 208 hiragana and katakana characters |
 | Review controls | Two grades, Again and Good, with FSRS-7 scheduling | Four grades, Again through Easy, with SM-2 scheduling | Optional taps and swipes on touch models |
-| Media | One embedded image per side, including image-only cards | Read cards aloud on supported watches with a Google Cloud key | Image-based kana, no language pack required |
+| Media | An image per side and optional recorded audio on Time 2 and 2 Duo | Read cards aloud on supported watches with a Google Cloud key | Image-based kana, no language pack required |
 | Away from your phone | Full imported decks and scheduling on the watch | A subset of cards, with grades synced on reconnect | Built-in kana deck |
 | Daily practice | One reminder and a limit on unseen cards per session | Up to three reminders, goals and streaks | No reminder listed |
 
@@ -54,7 +54,7 @@ Open Recall on the watch, then open its settings in the Pebble phone app. **Deck
 
 ## Bring your own
 
-1. In Anki Desktop choose File → Export → Anki Deck Package (.apkg) or Notes in Plain Text. Include media when exporting pictures. For other apps use UTF-8 CSV or TSV. You can also paste lines like `Luna | Moon`.
+1. In Anki Desktop choose File → Export → Anki Deck Package (.apkg) or Notes in Plain Text. Include media when exporting pictures or recordings. For other apps use UTF-8 CSV or TSV. You can also paste lines like `Luna | Moon`.
 2. Leave Recall open on the watch. Open Recall's settings in the Pebble phone app. Select **Choose file** for an .apkg up to 64 MB (24 MB expanded collection) or a text file up to 2 MB. Select **Paste text** to enter pairs directly.
 3. Keep all chapters together or pick one subdeck, then review the preview. Use **Change fields** only if the question and answer are mapped incorrectly. For text, skip the header if needed. Tap **Add to list**. You can add more decks or discard a pending addition. Tap **Save changes** once and keep Recall open while the decks transfer. Removals run first to free space.
 4. If interrupted, reopen the watchapp with the phone nearby to retry. Keep your source file.
@@ -65,7 +65,11 @@ Recall uses the full DejaVu Sans font for non-ASCII text. If characters are miss
 
 You can keep up to 16 decks, including examples. The preview shows the space needed for the selected cards and prevents imports that exceed the watch’s available space. Each deck stays on the watch with its reviews. When upgrading from 1.4, leave Recall open with the phone connected to copy previously saved courses in full if they fit. Keep the original files as a backup. Long questions and answers have a scroll bar. Opening and closing the card menu preserves your reading position. Each pair can contain up to 0.94 KB of UTF-8 text on newer watches. Expand the skipped card count to see up to two examples per reason, with the source row or Anki chapter and suggestions for fixing the card. 
 
-**Import images** is enabled by default for packages with pictures. Recall shows the first embedded raster image per side, including image-only answers, and converts it to the watch palette. Identical image references share one copy per deck. Turn images off before adding a deck to keep just the text. The preview updates card counts, skipped reasons and storage estimates. Sound, remote images and SVG are unsupported. The importer limits extraction to 8 MB per file and 32 MB total, and prepares up to about 2 MB of thumbnails.
+**Import images** is enabled by default for packages with pictures. Recall shows the first embedded raster image per side, including image-only answers, and converts it to the watch palette. Identical image references share one copy per deck. Turn images off before adding a deck to keep just the text. The preview updates card counts, skipped reasons and storage estimates. Remote images and SVG are unsupported. The importer limits extraction to 8 MB per file and 32 MB total, and prepares up to about 2 MB of thumbnails.
+
+**Import audio** is optional on Pebble Time 2 and Pebble 2 Duo. Round 2 has no speaker. With a compatible watch connected, choose an Anki package and enable **Import audio**. Recall takes the first embedded recording on each side of a card, including audio-only sides. The phone must be able to decode the recording. Clips longer than five seconds are skipped. Reimport a deck to add recordings omitted from an earlier import.
+
+A recording plays when its side appears. Hold Select and choose **Replay audio** to hear it again. Leaving the side stops playback. Watch mute and Quiet Time apply. Allow about 4 KB per second of speech. The preview shows the total size before you save. This feature is experimental and has not been verified on a physical speaker.
 
 The experimental package reader uses SQLite in WebAssembly inside a local worker. It reads legacy and current Anki templates to identify questions, answers, reversed cards and simple cloze deletions. Unseen cards follow the positions stored in the package. Other cards follow creation order. Manual field selection overrides automatic mapping. Formatting retains line breaks, list items and indentation. The preview flags omitted interactive features and extra fields. Recall does not execute deck scripts or reproduce nested clozes or image occlusion. The importer caps a collection at 20,000 cards and 12 million field characters. It creates independent study cards without transferring Anki scheduling, syncing reviews or backing up to the cloud. Uninstalling can remove progress.
 

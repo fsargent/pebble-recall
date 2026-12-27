@@ -190,6 +190,7 @@ Pebble.addEventListener("appmessage", function (e) {
           decks: listing,
 
           color: !!p.Color,
+          speaker: !!p.Speaker,
           session: p.Session,
           swapRating: !!p.SwapRating,
           reminder: p.Reminder,

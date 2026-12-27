@@ -100,7 +100,9 @@ article.added span{color:#8debc2}article button{min-height:44px}
 <main id=details hidden>
 <label>Deck name<input id=name maxlength=63 value="My cards"></label>
 <section id=imagePanel hidden><label>Import images<input type=checkbox id=images checked></label>
-<small>First picture on each side. Sound is skipped.</small></section>
+<small>First picture on each side.</small></section>
+<section id=audioPanel hidden><label>Import audio<input type=checkbox id=audio></label>
+<small>Plays the first recording on each side automatically. Clips over 5 seconds are skipped. Allow about 4 KB per second.</small></section>
 <p id=features hidden role=status></p><button id=changeFields hidden aria-expanded=false>Change fields</button>
 <div id=columns><label><span id=frontTitle>Front column</span><input type=number id=front min=1 value=1></label><label><span id=backTitle>Back column</span><input type=number id=back min=1 value=2></label></div>
 <label id=headerLabel><input id=header type=checkbox> Skip header row</label>
@@ -121,11 +123,13 @@ article.added span{color:#8debc2}article button{min-height:44px}
 <script>
 /*PARSER*/
 /*IMAGES*/
+/*AUDIO*/
 function el(id){return document.getElementById(id)}
 var state=JSON.parse(decodeURIComponent('__STATE__'));
 var lib=state.library;
 var starters=__STARTERS__;
 var cards=[], groups=null, reading=false, generation=0;
+var audioFiles=[],clips=null;
 var pictures=new Map(),payload='',showFields=false,manual=false;
 el('changeFields').onclick=function(){
   showFields=!showFields;
@@ -297,10 +301,11 @@ function preview(){
         el('features').textContent='Simplified for the watch. The preview omits '+Array.from(flags).join(', ')+'. Check the questions and answers before saving.';
       }
     }
-    var result=pkg?prepareCards(rows,front,back,el("images").checked?pictures:null,manual,exclusions[+paste]):parseDeck(text,front,back,el('header').checked,exclusions[+paste]);
+    var result=pkg?prepareCards(rows,front,back,el("images").checked?pictures:null,manual,exclusions[+paste],el("audio").checked?clips:null):parseDeck(text,front,back,el('header').checked,exclusions[+paste]);
     cards=result.cards;
     payload=result.binary;
     el('imagePanel').hidden=!pkg||!result.hasImages;
+    el('audioPanel').hidden=!pkg||!result.sounds||!lib||!lib.speaker;
     el('status').textContent=cards.length+(cards.length===1?' card ready.':' cards ready.');
     if(result.skipped){
       el('skipped').hidden=false;
@@ -336,9 +341,11 @@ function preview(){
     var excluded=result.candidates.length-cards.length;
     if(excluded)el('status').textContent+=' '+excluded+' ignored.';
     el('restore').hidden=!excluded;
-    if(result.previews.size)el('status').textContent+=' '+result.previews.size+' image'+(result.previews.size===1?'':'s')+' · '+storageSize(payload.length)+'.';
+    if(result.previews.size)el('status').textContent+=' '+result.previews.size+' image'+(result.previews.size===1?'':'s')+' · '+storageSize(payload.length-result.audioSize)+'.';
     if(result.missing)el('status').textContent+=' '+result.missing+' missing or unsupported image references.';
-    if(result.sounds)el('status').textContent+=' Sound is skipped.';
+    if(result.audioCount)el('status').textContent+=' '+result.audioCount+' audio clip'+(result.audioCount===1?'':'s')+' · '+storageSize(result.audioSize)+'.';
+    if(result.audioMissing)el('status').textContent+=' '+result.audioMissing+' recordings missing, unreadable or over 5 seconds.';
+    if(result.sounds&&(!pkg||!el('audio').checked))el('status').textContent+=' Sound is skipped.';
     function side(node,text,pic){
       if(pic){var thumb=document.createElement('img');thumb.src=pic.preview;thumb.alt='Card image';node.appendChild(thumb);}
       if(text){var span=document.createElement('span');span.textContent=text;node.appendChild(span);}
@@ -368,7 +375,13 @@ function preview(){
         label.textContent=i?'Answer':'Question';
         if(tag==='section'&&text==='[empty]'){
           var empty=document.createElement('em');empty.textContent='Empty';value.appendChild(empty);
-        }else side(value,text,item&&item.pics[i]);
+        }else {
+          side(value,text,item&&item.pics[i]);
+          if(item&&item.clips[i]){
+            var badge=document.createElement('small');badge.textContent='Audio · '+((item.clips[i].bytes.length-2)/4000).toFixed(1)+' s';
+            value.appendChild(badge);
+          }
+        }
         fields.appendChild(label);fields.appendChild(value);
       });
       return box;
@@ -418,7 +431,19 @@ function selectGroup(){
   el('back').value=first&&first.valid&&!first.cloze?first.back+1:(+el('front').value===1?2:1);
   preview();
 }
-document.oninput=function(e){
+document.oninput=async function(e){
+  if(e&&e.target===el('audio')&&e.target.checked&&!clips){
+    reading=true;
+    el('file').disabled=el('pasteMode').disabled=el('audio').disabled=true;
+    el('loading').textContent='Preparing recordings…';
+    preview();
+    try { clips=await convertAudio(audioFiles); }
+    catch (_) { clips=new Map(); }
+    audioFiles=[];
+    reading=false;
+    el('loading').textContent='';
+    el('file').disabled=el('pasteMode').disabled=el('audio').disabled=false;
+  }
   if(e&&e.target===el('findCards')){pageStart=0;if(drawPage)drawPage();return;}
   if(e&&e.target===el('source'))resetReview(true);
   if(e&&[el('header'),el('group'),el('front'),el('back')].indexOf(e.target)>=0)resetReview(false);
@@ -446,13 +471,14 @@ function readPackage(buffer,done){
       clearTimeout(timer);
       if(e.data.files&&e.data.files.length){
         el('loading').textContent='Preparing images…';
-        pictures=await convertImages(e.data.files);
+        audioFiles=e.data.files.filter(f=>f[2]);
+        pictures=await convertImages(e.data.files.filter(f=>!f[2]));
       }
       finish(e.data.error,e.data.groups);
     };
     worker.onerror=function(){finish('This phone could not run the package reader. Try a text export.')};
     timer=setTimeout(function(){finish('Reading took too long. Try a smaller deck.')},20000);
-    worker.postMessage(buffer,[buffer]);
+    worker.postMessage({buffer:buffer,speaker:!!(lib&&lib.speaker)},[buffer]);
   }catch(error){finish('Package reader unavailable. Use an Anki text export.')}
 }
 el('file').onchange=function(){
@@ -460,6 +486,7 @@ el('file').onchange=function(){
   var id=++generation, apkg=/\.apkg$/i.test(file.name);
   resetReview(true);groups=null;reading=true;cards=[];pictures=new Map();payload='';
   el('images').checked=true;
+  clips=null;audioFiles=[];el('audio').checked=false;
   if(showFields)el('changeFields').onclick();
   el('groupLabel').hidden=true;
   fileText='';el('header').checked=false;el('front').value=1;el('back').value=2;el('pasteMode').disabled=true;
