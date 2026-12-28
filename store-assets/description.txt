@@ -1,12 +1,13 @@
-Bring Anki decks and pictures to Pebble. Recall opens .apkg files on your phone and runs FSRS-7 spaced repetition on your watch. Tap Up to reveal a short answer and Up again to pass. Missed it? Tap Down and try again in a minute.
+Bring Anki decks and pictures to Pebble. Recall opens .apkg files on your phone and runs FSRS-7 spaced repetition on your watch. Tap Up to flip and Up again to pass. Tap Down to try again.
 
-Start with an eight-card guide or jump into 500 flashcards covering French, Spanish, Italian, flags and world capitals. You can remove any starter deck.
+Try the guide and 500 cards on French, Spanish, Italian, flags and world capitals.
 
 Bring your own cards
 • Open Recall on the watch, then Settings in the Pebble app. Pick an Anki package, CSV or TSV file, or paste question and answer pairs.
 • Keep chapters together or choose a subdeck. Recall recognizes reversed cards and simple fill-in-the-blank cards.
 • Search the preview, ignore individual cards and see why others were skipped. Check for unsupported characters before you save.
 • Preview sizes for up to 16 decks. Time 2 and 2 Duo can import and replay Anki recordings up to 5 seconds (experimental).
+• Recall automatically backs up decks, media and review progress to your phone. Restore missing decks in Settings → Phone backups.
 
 Practice at your pace
 • Study away from your phone. The watch stores the full decks you import and schedules each review from your answers.

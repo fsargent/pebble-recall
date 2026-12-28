@@ -357,3 +357,49 @@ handlers.webviewclosed({response:encodeURIComponent(JSON.stringify({changes:[{ac
 assert.equal(sent.at(-1).Index, -5);
 assert.equal(sent.at(-1).Token, 2147483642);
 console.log("Delayed inventory, duplicate replies and starter restore passed");
+
+// Opening Settings or refreshing the snapshot must not restart a large deck.
+{
+handlers.appmessage({payload:{Token:2147483642,Ack:-1}});
+handlers.appmessage({payload:{Index:0,Slots:16,Free:1048576,Block:16}});
+const closePage = data => handlers.webviewclosed({response:encodeURIComponent(JSON.stringify(data))});
+closePage({name:"French",block:true,cards:Array(40).fill(["question","answer"])});
+const token=sent.at(-1).Token;
+handlers.appmessage({payload:{Token:token,Ack:16}});
+const activeCount=sent.length;
+handlers.showConfiguration();
+function renderTransfer() {
+  const html=decodeURIComponent(url.slice(url.indexOf(",")+1));
+  vm.runInNewContext(html.match(/<script>([\s\S]+)<\/script>/)[1],{document});
+}
+renderTransfer();
+assert(fields.importControls.hidden);
+assert.match(fields.transferInfo.textContent,/16 of 40/);
+assert(fields.cancelOptions.hidden);
+fields.refreshTransfer.onclick();
+handlers.webviewclosed({response:document.location.split("#")[1]});
+assert.equal(sent.length,activeCount);
+assert.equal(sent.at(-1).Index,16);
+for(let i=0;i<3;i++) phone.timer.fn();
+handlers.showConfiguration();
+renderTransfer();
+assert.match(fields.transferTitle.textContent,/stalled/);
+assert(!fields.retryTransfer.hidden);
+closePage({transferControl:"cancel",token:token+1});
+assert(storage.has("pending"));
+fields.retryTransfer.onclick();
+handlers.webviewclosed({response:document.location.split("#")[1]});
+assert.equal(sent.at(-1).Index,0);
+assert.equal(sent.at(-1).Token,token);
+closePage({transferControl:"cancel",token});
+assert(storage.has("pending"));
+for(let i=0;i<3;i++) phone.timer.fn();
+fields.cancelTransfer.onclick();
+handlers.webviewclosed({response:document.location.split("#")[1]});
+assert(!storage.has("pending"));
+assert.equal(sent.at(-1).Index,-1);
+handlers.appmessage({payload:{Index:0,Slots:16,Free:1048576,Block:16}});
+closePage({name:"New",cards:[["a","b"]]});
+assert.equal(sent.at(-1).Front,"a");
+console.log("Transfer status, retry, guarded cancellation and subsequent save passed");
+}

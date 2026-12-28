@@ -1,7 +1,16 @@
+var backup = require("./backup")(
+  localStorage,
+  function (msg) {
+    Pebble.sendAppMessage(msg);
+  },
+  setTimeout,
+  clearTimeout
+);
 var migrationFailed = false;
 
 var page = require("./page.json");
 var pending, timer, attempts, listing, opening, fallback;
+var transferIndex = 0, stalled = false;
 function openSettings() {
   if (!opening) return;
   opening = false;
@@ -10,8 +19,17 @@ function openSettings() {
   var state = {
     error: localStorage.getItem("error"),
     library: info,
+    backup: backup.summary(info),
     stale: !!listing,
-    busy: !!pending
+    busy: !!pending,
+    transfer: pending && {
+      token: pending.token,
+      name: pending.name || "",
+      count: pending.cards ? pending.cards.length : 0,
+      index: transferIndex,
+      stalled: stalled,
+      queued: (pending.remaining || []).length
+    }
   };
   // The embedded page treats imported titles as data, never as HTML.
   var safe = encodeURIComponent(JSON.stringify(state)).replace(/'/g, "%27");
@@ -23,7 +41,10 @@ function openSettings() {
 var retryQuery, cursorNow;
 function query(cursor, retry) {
   clearTimeout(retryQuery);
-  if (!cursor && !retry) listing = [];
+  if (!cursor && !retry) {
+    backup.stop();
+    listing = [];
+  }
   cursorNow = cursor;
   // Timeout measures inactivity, not total time to read up to 16 decks.
   if (opening && !retry) {
@@ -62,9 +83,24 @@ function mediaChunk(encoded, offset) {
 }
 function send(index) {
   clearTimeout(timer);
-  if (!pending || (index === 0 && ++attempts > 3)) return;
+  if (!pending) return;
+  if (index === 0 && ++attempts > 3) {
+    stalled = true;
+    return;
+  }
+  stalled = false;
+  transferIndex = index;
   var msg = { Token: pending.token };
-  if (pending.action === "restore") {
+  if (pending.action === "progress") {
+    if (pending.position >= pending.keys.length) {
+      complete({ Ack: -1 });
+      return;
+    }
+    var page = pending.keys[pending.position];
+    msg.Index = -7;
+    msg.State = +page;
+    msg.Hidden = pending.pages[page];
+  } else if (pending.action === "restore") {
     msg.Index = -5;
   } else if (pending.action === "remove") {
     msg.Index = -3;
@@ -112,25 +148,39 @@ function send(index) {
   Pebble.sendAppMessage(msg);
 }
 function resume() {
+  backup.stop();
   pending = JSON.parse(localStorage.getItem("pending") || "null");
   attempts = 0;
+  if (
+    pending &&
+    (pending.action === "progress" || pending.action === "reload")
+  ) {
+    try {
+      backup.prepare(pending);
+      pending.position = 0;
+    } catch (err) {
+      complete({ Ack: -2 });
+      return;
+    }
+  }
   if (pending) send(0);
   else query(0);
 }
 Pebble.addEventListener("ready", resume);
-Pebble.addEventListener("showConfiguration", function () {
+function showSettings() {
   opening = true;
   fallback = setTimeout(openSettings, 4500);
   if (!pending) {
     // Reuse the startup request. Two concurrent walks can lose outbox messages.
     if (!listing || !retryQuery) query(0);
   } else {
-    attempts = 0;
-    send(0);
+    // Block zero clears the watch's staging area. Inspect without resending.
+    openSettings();
   }
-});
+}
+Pebble.addEventListener("showConfiguration", showSettings);
 Pebble.addEventListener("webviewclosed", function (e) {
-  if (!e || !e.response || e.response === "CANCELLED" || pending) return;
+  if (!e || !e.response || e.response === "CANCELLED") return;
   var data;
   try {
     data = JSON.parse(decodeURIComponent(e.response));
@@ -138,10 +188,39 @@ Pebble.addEventListener("webviewclosed", function (e) {
     return;
   }
   if (!data) return;
+  if (data.transferControl) {
+    // A delayed page must never interrupt a new transfer or a recovered one.
+    if (pending && stalled && pending.token === data.token) {
+      if (data.transferControl === "retry") {
+        attempts = 0;
+        send(0);
+      } else if (data.transferControl === "cancel") {
+        clearTimeout(timer);
+        localStorage.removeItem("pending");
+        pending = null;
+        stalled = false;
+      }
+    }
+    showSettings();
+    return;
+  }
+  if (pending) return;
   var changes = data.changes || [data];
+  var library = JSON.parse(localStorage.getItem("library") || "null");
+  var recovery = data.recover && backup.recover(data.recover, library);
+  if (data.recover) {
+    if (!recovery) return;
+    changes = recovery;
+  }
   if (!Array.isArray(changes) || !changes.length) return;
   for (var i = 0; i < changes.length; i++) {
     var item = changes[i];
+    if (recovery) continue;
+    if (
+      item.action &&
+      ["remove", "restore", "practice"].indexOf(item.action) < 0
+    )
+      return;
     if (item.action === "remove" || item.action === "restore") {
       if (!item.token) return;
     } else {
@@ -166,6 +245,10 @@ Pebble.addEventListener("webviewclosed", function (e) {
 });
 Pebble.addEventListener("appmessage", function (e) {
   var p = e.payload;
+  if (p.Index === -6 || p.Index === -8) {
+    if (!pending) backup.message(p);
+    return;
+  }
   if (!pending && listing && typeof p.Index === "number") {
     if (p.Index > 0) {
       if (p.Index <= cursorNow) return;
@@ -179,6 +262,7 @@ Pebble.addEventListener("appmessage", function (e) {
           count: p.Count,
           size: p.Size,
           total: p.Total,
+          revision: p.Revision,
           token: p.Token
         });
       }
@@ -188,6 +272,7 @@ Pebble.addEventListener("appmessage", function (e) {
         "library",
         JSON.stringify({
           decks: listing,
+          install: p.Now,
 
           color: !!p.Color,
           speaker: !!p.Speaker,
@@ -234,22 +319,45 @@ Pebble.addEventListener("appmessage", function (e) {
           return;
         }
       }
+      backup.start(JSON.parse(localStorage.getItem("library")));
       openSettings();
     }
     return;
   }
   if (!pending || p.Token !== pending.token || typeof p.Ack !== "number")
     return;
+  if (pending.action === "progress" && p.Ack > 0) {
+    if (p.Ack !== Number(pending.keys[pending.position]) + 1) return;
+    pending.position++;
+    attempts = 0;
+    send(0);
+    return;
+  }
+  complete(p);
+});
+function complete(p) {
   clearTimeout(timer);
   if (p.Ack < 0) {
     if (p.Ack === -1) {
       if (pending.action === "remove" || pending.upgrade)
         localStorage.removeItem("course." + pending.token);
+      if (pending.action === "remove") backup.forget(pending.token);
+      if (pending.action === "progress") {
+        try {
+          backup.restored(pending.token);
+        } catch (err) {
+          localStorage.removeItem("pending");
+          pending = null;
+          query(0);
+          return;
+        }
+      }
       localStorage.removeItem("error");
       if (pending.remaining && pending.remaining.length) {
         var next = pending.remaining.shift();
         next.remaining = pending.remaining;
         localStorage.setItem("pending", JSON.stringify(next));
+        backup.remember(pending);
         resume();
         return;
       }
@@ -267,9 +375,10 @@ Pebble.addEventListener("appmessage", function (e) {
       );
     }
     localStorage.removeItem("pending");
+    if (p.Ack === -1) backup.remember(pending);
     pending = null;
     query(0);
   } else {
     send(p.Ack);
   }
-});
+}

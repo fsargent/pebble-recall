@@ -52,12 +52,19 @@ Turn on **Daily reminder** and choose a time on the watch clock. The watch vibra
 
 Open Recall on the watch, then open its settings in the Pebble phone app. **Decks** lists every deck with its card count and size. The examples load once and work just like decks you add. Use **Add starter decks** to restore individual missing decks with a fresh review history. Tap **Remove** to mark a deck and its reviews for deletion. **Undo** restores it before you save. Tap **Save changes** once to apply the list and close settings. Deleted decks stay deleted. Recall targets Pebble Time 2, Pebble Round 2 and Pebble 2 Duo.
 
+## Phone backups
+
+Keep Recall open with your phone connected. Recall automatically copies decks, imported media, hidden cards and FSRS review progress into the Pebble app’s local storage. The first backup of a large deck may take several minutes. Open **Settings → Phone backups** again to refresh the count. Wait for every deck to finish before resetting the watch.
+
+With the same phone data available, choose **Restore** for a missing deck or **Merge progress** for a starter deck after reinstalling. Merging keeps existing grades and combines hidden cards. Removing a deck in Settings deletes its phone copy too. Clearing Pebble app data or switching phones can lose backups. Keep your original files. Backups do not sync to Anki or a cloud service.
+
 ## Bring your own
 
 1. In Anki Desktop choose File → Export → Anki Deck Package (.apkg) or Notes in Plain Text. Include media when exporting pictures or recordings. For other apps use UTF-8 CSV or TSV. You can also paste lines like `Luna | Moon`.
 2. Leave Recall open on the watch. Open Recall's settings in the Pebble phone app. Select **Choose file** for an .apkg up to 64 MB (24 MB expanded collection) or a text file up to 2 MB. Select **Paste text** to enter pairs directly.
 3. Keep all chapters together or pick one subdeck, then review the preview. Use **Change fields** only if the question and answer are mapped incorrectly. For text, skip the header if needed. Tap **Add to list**. You can add more decks or discard a pending addition. Tap **Save changes** once and keep Recall open while the decks transfer. Removals run first to free space.
-4. If interrupted, reopen the watchapp with the phone nearby to retry. Keep your source file.
+4. Keep Recall open on the watch. You can open Settings and tap **Check status** to see how many cards the watch has confirmed. Imports are paused until the transfer finishes.
+5. If the transfer stalls, open Recall on the watch and tap **Retry transfer**. To abandon the stalled transfer and any queued changes, choose **Cancel pending changes…** and confirm. Changes already saved on the watch remain. Keep your source file.
 
 Search the preview or use **Next** to review all cards. Tap **Ignore** to leave a card out of this import, **Include** to put it back, or **Include all** to undo all exclusions. The size estimate updates as you go. These changes leave the source file intact.
 

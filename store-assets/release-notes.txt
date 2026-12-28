@@ -1,1 +1,1 @@
-Sharper flashcards with smooth, scalable text for short words and longer passages, including accented Latin, Greek and Cyrillic. Other characters use the existing DejaVu Sans font. A segmented progress indicator and clearer thumbs show where you are and how to rate each card.
+Recall now backs up decks, media, hidden cards and FSRS progress to your phone. Open Settings → Phone backups to check coverage, restore missing decks or merge progress. You can also check an import without restarting it, then retry or cancel a stalled transfer.

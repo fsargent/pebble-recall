@@ -117,7 +117,7 @@ static int deck_size(Deck *d) {
   return size + extra;
 }
 static int available(void) {
-  int budget = (int)persist_get_max_size() - 16;
+  int budget = (int)persist_get_max_size() - 20 - 4 * SLOTS;
   for (int i = 0; i < SLOTS; i++)
     budget -= deck_size(&library[i]);
   for (int k = 10; k < 26; k++)
@@ -508,6 +508,7 @@ static void load(void) {
   }
 }
 
+static void changed(int page);
 static bool save(void) {
   if (paged()) {
     int i = index_now / BLOCK * BLOCK, k = GRADE_KEY(current()->bank, i);
@@ -519,6 +520,7 @@ static bool save(void) {
     if (persist_write_data(k, states, bytes) != bytes)
       return false;
     summarize(i, states);
+    changed(i / BLOCK);
     return true;
   }
   if (legacy_cache()) {
@@ -678,6 +680,7 @@ static void card_action(ButtonId b, int step) {
     return;
   else if (mode == CONFIRM_RESTORE) {
     bool ok = clear_mask(current()->bank);
+    changed(-1);
     load_hidden();
     load();
     choose();
@@ -689,6 +692,8 @@ static void card_action(ButtonId b, int step) {
     notice = "Hide failed";
     return;
   }
+  if (mode == CONFIRM_HIDE)
+    changed(index_now / BLOCK);
   if (paged()) {
     int i = index_now / BLOCK * BLOCK;
     Packed states[BLOCK] = {0};
@@ -1137,6 +1142,9 @@ static void ack(int value, int token) {
   app_message_outbox_send();
 }
 
+static void finish(const char *message);
+#include "backup.h"
+
 // The watch is authoritative, including after a phone change or an interrupted
 // transfer.
 static void inventory(int cursor) {
@@ -1155,6 +1163,8 @@ static void inventory(int cursor) {
     dict_write_int32(out, MESSAGE_KEY_Size, deck_size(d));
     dict_write_int32(out, MESSAGE_KEY_Total, d->total > 0 ? d->total : 0);
     dict_write_cstring(out, MESSAGE_KEY_Title, d->name);
+    if (d->total < 0)
+      dict_write_int32(out, MESSAGE_KEY_Revision, version(cursor));
   } else {
 
 #ifdef PBL_SPEAKER
@@ -1167,6 +1177,7 @@ static void inventory(int cursor) {
     dict_write_int32(out, MESSAGE_KEY_Free, available());
     dict_write_int32(out, MESSAGE_KEY_Block, BLOCK);
     dict_write_int32(out, MESSAGE_KEY_Slots, SLOTS);
+    dict_write_int32(out, MESSAGE_KEY_Now, installation);
   }
   app_message_outbox_send();
 }
@@ -1365,6 +1376,10 @@ static void inbox(DictionaryIterator *it, void *unused) {
   if (!idx || !token || idx->length != 4 || token->length != 4)
     return;
   int i = idx->value->int32, t = token->value->int32;
+  if (i == -6 || i == -7) {
+    backup_message(it, i, t);
+    return;
+  }
   Tuple *raw = dict_find(it, MESSAGE_KEY_Block);
   if (raw) {
     receive_block(it, i, t, raw);
@@ -1424,6 +1439,7 @@ static void inbox(DictionaryIterator *it, void *unused) {
         ack(-2, t);
         return;
       }
+      persist_delete(VERSION_KEY(j));
       clear_mask(library[j].bank);
       if (library[j].total < 0)
         clear_blocks(library[j].bank);
@@ -1660,6 +1676,11 @@ int main(void) {
       clear_blocks(b);
     if ((!d->count || d->bank != b || d->total < 0) && persist_exists(BANK(b)))
       erase_bank(b);
+  }
+  installation = persist_read_int(INSTALL_KEY);
+  if (!installation) {
+    installation = (int)time(NULL);
+    persist_write_int(INSTALL_KEY, installation);
   }
   preload();
   if (!visible(deck))

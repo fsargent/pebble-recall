@@ -18,3 +18,9 @@ Start with the [README](README.md) for current controls and setup. Check `packag
 - [Actions](https://github.com/fsargent/pebble-recall/actions/workflows/tests.yml) runs the host and Chrome suites. It does not build the Pebble binary, exercise a physical watch or publish releases.
 - Before a release, follow the [build instructions](README.md#development). Check short and long questions and answers, swapped rating buttons, hide and restore, reminder cancellation, and deck changes across reconnects. Confirm a device install explicitly succeeds. A CloudPebble connection alone does not confirm installation.
 - Use the separate screenshot app in `shots.sh`. Its flag deck comes from the color and monochrome fixtures in `media/`. Run `python3 media/pack-store.py` after building to validate dimensions and bundle the store files. Update the README and store copy together. The store description is plain text and its public page can lag behind the dashboard.
+
+## Phone backups
+
+- `src/c/backup.h` serves bounded pages from current-format decks. Keep the existing AppMessage key order. Index -6 reads a page, -7 merges reviews and hidden bits, and -8 announces a changed revision. A review page holds two mask bytes followed by up to 16 packed FSRS records.
+- `src/pkjs/backup.js` stores content and reviews separately in PebbleKit localStorage. The copies index lists completed backups. Preserve the installation check so a fresh watch cannot silently replace saved history. Starter cards use the bundled resources on recovery.
+- For a recovery test, use an isolated emulator with a copy of the test phone storage and fresh watch data. Compare the packed reviews before and after recovery. Never uninstall the user's app as a test.

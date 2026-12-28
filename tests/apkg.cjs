@@ -11,6 +11,10 @@ const { html } = require("../src/pkjs/page.json");
     });
     page.on("pageerror", (err) => console.error(err.message));
     const state = {
+      backup: { saved: 0, list: [
+        { token: 2147483647, name: "French", count: 100, size: 2458, updated: 1700000000000 },
+        { token: 77, name: "Reading", count: 3, size: 319, updated: 1700000000000 },
+      ] },
       library: {
         decks: [{ name: "French", count: 100, size: 2458, token: 2147483647 }],
         free: 1048576,
@@ -36,6 +40,11 @@ const { html } = require("../src/pkjs/page.json");
         window.sent = data;
       };
     });
+    assert.match(await page.innerText("#backupStatus"), /0 of 1 decks/);
+    await page.locator("#recovery").getByText("Restore", {exact:true}).click();
+    assert.deepEqual(await page.evaluate(() => window.sent), {recover:77});
+    await page.locator("#recovery").getByText("Merge progress").click();
+    assert.deepEqual(await page.evaluate(() => window.sent), {recover:2147483647});
     assert.equal(await page.inputValue("#session"), "2");
     assert.equal(await page.inputValue("#clock"), "08:37");
     assert.equal(await page.isVisible("#commit"), false);

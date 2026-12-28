@@ -52,7 +52,16 @@ article.added span{color:#8debc2}article button{min-height:44px}
 #guide b{color:#f3faf6}
 </style>
 <h1>Recall</h1>
-<p id=connection></p>
+<p id=connection role=status></p>
+<section id=transfer hidden class=cardSample>
+<b id=transferTitle></b>
+<p id=transferInfo></p>
+<button id=refreshTransfer>Check status</button>
+<button id=retryTransfer hidden>Retry transfer</button>
+<details id=cancelOptions hidden><summary>Cancel pending changes…</summary>
+<p>This stops retries and discards all unsent changes. Changes already saved on the watch will stay there.</p>
+<button id=cancelTransfer>Discard pending changes</button></details>
+</section>
 <details id=guide open>
 <summary>Quick guide</summary>
 <dl>
@@ -84,7 +93,13 @@ article.added span{color:#8debc2}article button{min-height:44px}
 <details id=starters hidden><summary>Add starter decks</summary>
 <small>Restored decks start with a fresh review history.</small>
 <section id=availableDecks></section></details>
+<details id=backups hidden><summary>Phone backups</summary>
+<p id=backupStatus></p>
+<small>Keep Recall open and connected to back up decks, media, hidden cards and review progress automatically. Reopen Settings to refresh. Removing a deck here also deletes its backup. Clearing Pebble app data can erase phone copies.</small>
+<section id=recovery></section></details>
 <h2>Import a deck</h2>
+<p id=importNotice hidden>Imports are paused until the watch responds. <a href="#transfer" style="color:#8debc2">Check transfer status</a></p>
+<div id=importControls style="display:block">
 <div id=modes role=group aria-label="Import method">
 <button id=fileMode aria-pressed=true>Choose file</button><button id=pasteMode aria-pressed=false>Paste text</button></div>
 <section id=filePanel>
@@ -117,7 +132,7 @@ article.added span{color:#8debc2}article button{min-height:44px}
 <ol id=preview></ol>
 <div id=paging hidden><button id=prev>Previous</button><button id=next>Next</button></div>
 <small>On long answers, tap Select to rate. Follow the thumbs to grade.</small>
-<p id=cost></p><button id=send disabled>Add to list</button></main>
+<p id=cost></p><button id=send disabled>Add to list</button></main></div>
 <footer id=commit hidden><small id=summary role=status></small><button id=save>Save changes</button></footer>
 <script type="text/plain" id="workerSource">/*WORKER*/</script>
 <script>
@@ -138,7 +153,20 @@ el('changeFields').onclick=function(){
   el('columns').hidden=!showFields;
 };
 function closeWith(data){document.location='pebblejs://close#'+encodeURIComponent(JSON.stringify(data))}
-el('connection').textContent=state.error|| (state.busy?'Transfer pending. Reopen Recall on the watch, then reopen settings.':state.stale?'Couldn’t refresh decks. Keep Recall open on the watch, then reopen Settings.':'');
+el('connection').textContent=state.error||(!state.busy&&state.stale?'Couldn’t refresh decks. Keep Recall open on the watch, then reopen Settings.':'');
+if(state.busy){
+  var transfer=state.transfer||{};
+  el('transfer').hidden=el('importNotice').hidden=false;
+  el('importControls').hidden=true;
+  el('transferTitle').textContent=(transfer.stalled?'Transfer stalled':'Transfer in progress')+(transfer.name?' · '+transfer.name:'');
+  var progress=transfer.count?(transfer.index>=20000?'Sending media. ':transfer.index+' of '+transfer.count+' cards confirmed. '):'';
+  el('transferInfo').textContent=progress+(transfer.queued?transfer.queued+' more changes queued. ':'')+
+    (transfer.stalled?'Open Recall on your watch, then retry.':'Keep Recall open on your watch. Check status to refresh this page before making changes.');
+  el('retryTransfer').hidden=el('cancelOptions').hidden=!transfer.stalled;
+  ['refresh','retry','cancel'].forEach(function(action){
+    el(action+'Transfer').onclick=function(){closeWith({transferControl:action,token:transfer.token});};
+  });
+}
 function storageSize(n){
   if(n===0)return '0 KB';
   var mb=n>=1048576, value=n/(mb?1048576:1024);
@@ -169,7 +197,27 @@ function practiceChange(){
   el(id).disabled=!connected;
   el(id).onchange=function(){el('when').hidden=!el('reminder').checked;renderLibrary();};
 });
+function renderBackups(){
+  var b=state.backup;
+  if(!lib||!b)return;
+  el("backups").hidden=false;
+  el("backupStatus").textContent=b.error||b.saved+" of "+lib.decks.length+" decks backed up on this phone."+(b.unsupported?" Older decks need to be reimported.":"");
+  var list=el("recovery");list.textContent="";
+  if(b.list.length)el("backups").open=true;
+  b.list.forEach(function(d){
+    var row=document.createElement("article"),label=document.createElement("span"),button=document.createElement("button");
+    var exists=lib.decks.some(function(x){return x.token===d.token;});
+    var conflict=!exists&&lib.decks.some(function(x){return x.name===d.name;});
+    var reason=d.media&&d.color!==lib.color?"Different display":conflict?"Name in use":!exists&&(d.size>lib.free||lib.decks.length>=lib.slots)?"No space":"";
+    label.textContent=d.name+" · "+d.count+" cards · "+storageSize(d.size)+" · "+new Date(d.updated).toLocaleDateString();
+    button.textContent=reason||(exists?"Merge progress":"Restore");
+    button.disabled=!!reason||state.busy||state.stale||!!(added.length||removed.length||practiceChange());
+    button.onclick=function(){button.disabled=true;closeWith({recover:d.token});};
+    row.appendChild(label);row.appendChild(button);list.appendChild(row);
+  });
+}
 function renderLibrary(){
+  renderBackups();
   var swapped=el('swapRating').checked, pass=swapped?'Select':'Up', revisit=swapped?'Up':'Select';
   el('guidePass').textContent=pass;
   el('guideReturn').textContent=revisit;
@@ -214,7 +262,7 @@ function renderLibrary(){
   var changes=[];
   if(practice)changes.push("Update practice settings");
   if(added.length)changes.push('Add '+added.length+' deck'+(added.length===1?'':'s'));
-  if(removed.length)changes.push('Delete '+removed.length+' deck'+(removed.length===1?'':'s')+' and review history');
+  if(removed.length)changes.push('Delete '+removed.length+' deck'+(removed.length===1?'':'s')+' and review history, including phone backups');
   el('summary').textContent=changes.join(' · ')+'. Keep Recall open on your watch.';
 }
 renderLibrary();
