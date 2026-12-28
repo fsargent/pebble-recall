@@ -358,6 +358,7 @@ static void reset_scroll(void) {
   offset_y = travel = 0;
   layer_set_hidden(scroll_layer, true);
 }
+#include "typography.h"
 static void draw_scroll(Layer *layer, GContext *ctx) {
   GRect box = layer_get_bounds(layer);
   if (picture) {
@@ -370,6 +371,8 @@ static void draw_scroll(Layer *layer, GContext *ctx) {
     if (!*rendered)
       return;
   }
+  if (vector_text && draw_card_text(layer, ctx))
+    return;
   box.origin.y = caption_top - offset_y;
   box.size.h = text_height + 8;
   graphics_context_set_text_color(ctx, GColorWhite);
@@ -846,6 +849,8 @@ static const char *display_text(const char *src, char *out) {
 }
 // A solid thumb with a separate cuff. Mirror vertically for Again.
 static void thumb(GContext *ctx, int x, int y, bool up) {
+  if (study_thumb(ctx, x, y, up))
+    return;
   static const uint16_t rows[] = {
       0x0180, 0x03c0, 0x03c0, 0x03c0, 0x0780, 0x0f80, 0x1ffe, 0xdfff,
       0xdfff, 0xdffe, 0xdfff, 0xdffe, 0xdffc, 0xdffe, 0xcffc, 0x07f8};
@@ -885,9 +890,10 @@ static void draw(Layer *layer, GContext *ctx) {
   GColor accent = mode == ANSWER ? GOLD : MINT;
   if (mode == ACTIONS) {
     const char *items[5] = {"Rate", "Skip for now", "Hide forever",
-                           "Restore hidden"};
+                            "Restore hidden"};
     int n = 3 + !!hidden_count;
-    if (can_replay()) items[n++] = "Replay audio";
+    if (can_replay())
+      items[n++] = "Replay audio";
     label(ctx, "Card menu", w >= 200 ? MED : SMALL, h / 6, wide, MINT);
     for (int i = 0; i < n; i++) {
       int mid = y + (2 * i - n + 1) * h / 12 + h / 16;
@@ -966,7 +972,8 @@ static void draw(Layer *layer, GContext *ctx) {
              legacy_cache() ? card_id(index_now) + 1 : index_now + 1,
              legacy_cache() ? current()->total : count());
     main = caption(mode == ANSWER ? answer : pair);
-    if (!*main) main = "Audio";
+    if (!*main)
+      main = "Audio";
     if (main[0] == 1) {
       const char *caption = strchr(main, ';');
       main = caption ? caption + 1 : "";
@@ -978,6 +985,8 @@ static void draw(Layer *layer, GContext *ctx) {
   bool studying = mode == QUESTION || mode == ANSWER;
   if (studying)
     wide = w - PBL_IF_ROUND_ELSE(82, 40);
+  if (studying)
+    study_progress(ctx, w, h, accent);
   int margin = h / 7;
   label(ctx, notice ? notice : top, studying ? SMALL : (w >= 200 ? MED : SMALL),
         margin, w * 3 / 4, accent);
@@ -1022,23 +1031,32 @@ static void draw(Layer *layer, GContext *ctx) {
     if (x < 0)
       x = 0;
     GRect area = GRect(0, 0, wide, 30000);
-    text_height = graphics_text_layout_get_content_size(
-                      main, card_font(), area, GTextOverflowModeWordWrap,
-                      GTextAlignmentCenter)
-                      .h;
+    text_height = measure_card(main, wide, w);
+    vector_text = text_height > 0;
+    if (vector_text && !picture)
+      x = (w - wide) / 2;
+    if (!vector_text)
+      text_height = graphics_text_layout_get_content_size(
+                        main, card_font(), area, GTextOverflowModeWordWrap,
+                        GTextAlignmentCenter)
+                        .h;
     if (picture) {
       int ph = gbitmap_get_bounds(picture).size.h;
-      int content = ph + (*main ? text_height + 6 : 0);
+      int content = ph + (*main ? text_height + (vector_text ? 3 : 6) : 0);
       picture_top = content < height ? (height - content) / 2 : 0;
       caption_top = picture_top + ph + 2;
       text_height = content;
     } else
-      caption_top = text_height < height ? (height - text_height) / 2 - 2 : 0;
-    travel = text_height > height ? text_height - height + 5 : 0;
-    if (picture || use_unicode || travel) {
+      caption_top = text_height < height
+                        ? (height - text_height) / 2 - (vector_text ? 0 : 2)
+                        : 0;
+    travel =
+        text_height > height ? text_height - height + (vector_text ? 0 : 5) : 0;
+    if (vector_text || picture || use_unicode || travel) {
       scrolling = true;
       layer_set_frame(scroll_layer, GRect(x, y - height / 2, wide, height));
       layer_set_hidden(scroll_layer, false);
+      layer_mark_dirty(scroll_layer);
     } else {
       while (graphics_text_layout_get_content_size(
                  main, fonts_get_system_font(font), area,
@@ -1675,6 +1693,8 @@ int main(void) {
   app_message_register_inbox_received(inbox);
   app_message_open(1152, 320);
   app_event_loop();
+  if (study_font)
+    ffont_destroy(study_font);
   reset_scroll();
   if (unicode_font)
     fonts_unload_custom_font(unicode_font);

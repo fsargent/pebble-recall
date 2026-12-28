@@ -9,3 +9,5 @@ build/test-scheduler
 node tests/import.js
 cc -std=c11 -Wall -Wextra -Werror -Isrc/c tests/voice.c -o build/test-voice
 node tests/voice.js
+cc -std=c11 -Wall -Wextra -Werror -Isrc/c tests/wrap.c -o build/test-wrap
+build/test-wrap

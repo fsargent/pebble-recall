@@ -8,3 +8,4 @@ build/
 *.log
 resources/cards.bin
 src/pkjs/page.json
+node_modules/

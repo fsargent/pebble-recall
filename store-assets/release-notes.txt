@@ -1,1 +1,1 @@
-New Flags deck with 100 countries. Restore missing starter decks in Settings. On Time 2 and 2 Duo, try optional Anki audio import and hold Select to replay a recording. Audio playback is experimental.
+Sharper flashcards with smooth, scalable text for short words and longer passages, including accented Latin, Greek and Cyrillic. Other characters use the existing DejaVu Sans font. A segmented progress indicator and clearer thumbs show where you are and how to rate each card.

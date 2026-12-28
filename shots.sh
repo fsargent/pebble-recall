@@ -6,10 +6,10 @@ platform=${1:?Choose flint, emery or gabbro}
 case "$platform" in flint|emery|gabbro) ;; *) exit 2;; esac
 out=store-assets/screens
 mkdir -p "$out" build/gallery-$platform
-if [ "$0" -nt build/gallery-$platform/build/gallery-$platform.pbw ] || [ ! -f build/gallery-$platform/build/gallery-$platform.pbw ] || [ build/recall.pbw -nt build/gallery-$platform/build/gallery-$platform.pbw ]; then
-  cp -R src settings resources package.json wscript decks.py build/gallery-$platform/
-  (cd build/gallery-$platform
-   sed -i.bak 's/86cbed96-adcf-43c8-a535-87dfdaebae13/d623fcb6-5826-4ef3-b627-6eedb672337c/' package.json
+# A fresh identity makes repeat runs start with the same deck selection.
+cp -R src settings resources package.json package-lock.json wscript decks.py build/gallery-$platform/
+(cd build/gallery-$platform
+   sed -i.bak "s/86cbed96-adcf-43c8-a535-87dfdaebae13/$(python3 -c 'import uuid; print(uuid.uuid4())')/" package.json
    mode=color
    if [ "$platform" = flint ]; then mode=mono; fi
    cp ../../media/flags-$mode.json src/pkjs/fixture.json
@@ -22,7 +22,6 @@ Pebble.addEventListener("ready",function(){
 });
 JS
    pebble build)
-fi
 press() { pebble emu-button --emulator "$platform" click "$@"; }
 capture() {
   sleep 0.7

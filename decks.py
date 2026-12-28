@@ -56,5 +56,7 @@ worker += '\n;' + image_name + (settings / 'apkg.js').read_text().replace('__WAS
 assert '</script' not in worker.lower()
 licenses = '\n'.join(p.read_text() for p in sorted(vendor.glob('*.LICENSE')))
 licenses += '\n' + (root/'LICENSE_DEJAVU').read_text() + '\n' + (root/'LICENSE_FLAG_ICONS').read_text()
+for license_name in ('LICENSE_LATO', 'LICENSE_PBLKIT'):
+    licenses += '\n' + (root/license_name).read_text()
 page = page.replace('/*WORKER*/', '/*\n' + licenses + '\n*/\n' + worker)
 (root.parent / 'src/pkjs/page.json').write_text(json.dumps({'html': page}))

@@ -1,7 +1,7 @@
 {
   "name": "recall",
   "author": "fsargent",
-  "version": "1.21.0",
+  "version": "1.22.0",
   "keywords": [
     "pebble-app"
   ],
@@ -9,7 +9,9 @@
   "license": "AGPL-3.0-only",
   "repository": "github:fsargent/pebble-recall",
   "bugs": "https://github.com/fsargent/pebble-recall/issues",
-  "dependencies": {},
+  "dependencies": {
+    "@pblkit/pebble-fctx": "2.1.0"
+  },
   "pebble": {
     "displayName": "Recall",
     "uuid": "86cbed96-adcf-43c8-a535-87dfdaebae13",
@@ -73,8 +75,16 @@
           "name": "MENU_ICON",
           "file": "images/menu_icon.png",
           "menuIcon": true
+        },
+        {
+          "type": "raw",
+          "name": "CARD_TYPE",
+          "file": "Card.ffont"
         }
       ]
     }
+  },
+  "devDependencies": {
+    "@pblkit/pebble-fctx-compiler": "2.0.2"
   }
 }
