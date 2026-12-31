@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Return to Recall</title>
+<style>body{font:18px/1.5 system-ui;margin:12vh auto;padding:24px;max-width:28em;color:#15271f;background:#eff6f3}a{display:inline-block;padding:12px 20px;background:#174f39;color:white;border-radius:24px;text-decoration:none}</style>
+<h1>Recall</h1>
+<p>Start sign-in from Recall settings in the Pebble app.</p>
+<a hidden>Return to Pebble</a>
+<script>
+const query = new URLSearchParams(location.search);
+history.replaceState(null, '', location.pathname);
+const state = query.get('state'), code = query.get('code');
+if (/^[a-f0-9]{48}$/.test(state) && (code || query.has('error'))) {
+  const link = document.querySelector('a');
+  document.querySelector('p').textContent = code ? 'Return to Pebble to finish connecting. Reopen Recall settings to review sync.' : 'Sign-in was cancelled.';
+  link.href = 'pebblejs://close#' + encodeURIComponent(JSON.stringify({oauth:{state,code:code || ''}}));
+  link.hidden = false;
+  location.replace(link.href);
+}
+</script>
+</html>
