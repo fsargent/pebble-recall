@@ -1,11 +1,33 @@
 """Check the listing artwork against the release targets and bundle it locally."""
 import json
+import shutil
 import struct
+import subprocess
+import tempfile
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED, ZIP_STORED
 
+def find_uglifyjs():
+    for candidate in (
+        shutil.which('uglifyjs'),
+        Path.home() / '.local/share/pebble-sdk/SDKs/4.44/node_modules/.bin/uglifyjs',
+        Path.home() / 'Library/Application Support/Pebble SDK/SDKs/4.44/node_modules/.bin/uglifyjs',
+    ):
+        if candidate and Path(candidate).is_file():
+            return str(candidate)
+    return None
+
+def minify_js(data):
+    tool = find_uglifyjs()
+    if not tool:
+        return data
+    res = subprocess.run([tool, '-c', '-m'], input=data, capture_output=True)
+    return res.stdout if res.returncode == 0 and res.stdout else data
+
 root = Path(__file__).resolve().parents[1]
-pbw = root / 'build/recall.pbw'
+pbw = root / 'build' / (root.name + '.pbw')
+if not pbw.exists():
+    pbw = root / 'build/recall.pbw'
 with ZipFile(pbw) as app:
     info = json.loads(app.read('appinfo.json'))
 assert info['uuid'] == '86cbed96-adcf-43c8-a535-87dfdaebae13'
@@ -16,7 +38,7 @@ if set(info['targetPlatforms']) != set(sizes):
 
 # Keep the SDK bundle and its source map for local debugging.
 release = output.with_suffix('.pbw')
-with ZipFile(pbw) as app, ZipFile(release, 'w', ZIP_DEFLATED, compresslevel=9) as store:
+with ZipFile(pbw) as app:
     required = {'appinfo.json', info['configPage'], 'pebble-js-app.js'}
     for platform in sizes:
         required.update(f'{platform}/{name}' for name in
@@ -24,13 +46,37 @@ with ZipFile(pbw) as app, ZipFile(release, 'w', ZIP_DEFLATED, compresslevel=9) a
     missing = required.difference(app.namelist())
     if missing:
         raise ValueError(f'Missing store files: {sorted(missing)}')
+    entries = []
     for name in app.namelist():
         if name.endswith('.js.map'):
             continue
         data = app.read(name)
         if name == 'pebble-js-app.js':
             data = data.rstrip().removesuffix(b'//# sourceMappingURL=pebble-js-app.js.map')
-        store.writestr(name, data)
+            data = minify_js(data)
+        entries.append((name, data))
+
+sevenzip = shutil.which('7z')
+if release.exists():
+    release.unlink()
+if sevenzip:
+    with tempfile.TemporaryDirectory() as stage:
+        stage_dir = Path(stage)
+        names = []
+        for name, data in entries:
+            target = stage_dir / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+            names.append(name)
+        subprocess.run(
+            [sevenzip, 'a', '-tzip', '-mm=Deflate', '-mx=9', '-mpass=15', '-mfb=258',
+             str(release), *names],
+            cwd=stage_dir, check=True, stdout=subprocess.DEVNULL,
+        )
+else:
+    with ZipFile(release, 'w', ZIP_DEFLATED, compresslevel=9) as store:
+        for name, data in entries:
+            store.writestr(name, data)
 
 with ZipFile(release) as store:
     assert store.testzip() is None

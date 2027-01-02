@@ -8,13 +8,17 @@ static int cap, leading;
 static bool vector_text;
 
 static int advance(const char *glyph, unsigned code) {
-  // v2 font ranges are half-open. Check before the library can substitute
-  // a missing glyph so the whole side gets a consistent fallback font.
+  // v2 font ranges are half-open and sorted. Binary search before the library
+  // can substitute a missing glyph so the whole side gets a consistent fallback.
   const FGlyphRange *ranges = (const FGlyphRange *)(study_font + 1);
-  for (int i = 0; i < study_font->glyph_index_length; i++) {
-    if (code < ranges[i].begin)
-      break;
-    if (code < ranges[i].end)
+  int lo = 0, hi = study_font->glyph_index_length - 1;
+  while (lo <= hi) {
+    int mid = (lo + hi) >> 1;
+    if (code < ranges[mid].begin)
+      hi = mid - 1;
+    else if (code >= ranges[mid].end)
+      lo = mid + 1;
+    else
       return ffont_string_width(study_font, glyph, cap);
   }
   return -1;

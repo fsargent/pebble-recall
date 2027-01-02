@@ -1,5 +1,12 @@
 from pathlib import Path
+import re
 from struct import pack
+
+def minify_css(css):
+    css = re.sub(r'/\*.*?\*/', '', css, flags=re.S)
+    css = re.sub(r'\s+', ' ', css).strip()
+    css = re.sub(r'\s*([{};,>~+])\s*', r'\1', css)
+    return re.sub(r':\s+', ':', css).replace(';}', '}')
 
 root = Path(__file__).parent / 'resources'
 def rows(name, width):
@@ -30,10 +37,12 @@ offsets.append(header_size + len(payload))
 (root / 'cards.bin').write_bytes(pack(f'<{len(offsets)}H', *offsets) + payload)
 
 import json
-(root.parent / 'src/pkjs/starter-text.json').write_text(json.dumps([cards[i:i+100] for i in range(0,400,100)] + [cards[400:408], cards[416:]]))
+(root.parent / 'src/pkjs/starter-text.json').write_text(json.dumps([cards[i:i+100] for i in range(0,400,100)] + [cards[400:408], cards[416:]], separators=(',', ':')))
 settings = root.parent / 'settings'
 image_name = (settings / 'image-name.js').read_text()
-page = (settings / 'index.html').read_text().replace('/*PARSER*/', image_name + (settings / 'import.js').read_text())
+index_html = re.sub(r'(<style[^>]*>)(.*?)(</style>)', lambda m: m.group(1) + minify_css(m.group(2)) + m.group(3),
+                    (settings / 'index.html').read_text(), flags=re.S)
+page = index_html.replace('/*PARSER*/', image_name + (settings / 'import.js').read_text())
 
 import hashlib
 coverage = json.loads((settings / 'coverage.json').read_text())
@@ -44,8 +53,8 @@ for name, first, count in [('French',0,100), ('Spanish',100,100), ('Italian',200
     size = 80 + count*7 + offsets[first+count] - offsets[first]
     starters.append(dict(action='restore', name=name, count=count, size=size,
                          token=2147483647-len(starters)))
-page = page.replace('__STARTERS__', json.dumps(starters))
-page = page.replace('__FONT_RANGES__', json.dumps(coverage['ranges']))
+page = page.replace('__STARTERS__', json.dumps(starters, separators=(',', ':')))
+page = page.replace('__FONT_RANGES__', json.dumps(coverage['ranges'], separators=(',', ':')))
 page = page.replace("/*AUDIO*/", (settings / "audio.js").read_text())
 page = page.replace("/*IMAGES*/", (settings / "images.js").read_text())
 
@@ -62,4 +71,4 @@ for license_name in ('LICENSE_LATO', 'LICENSE_PBLKIT', 'LICENSE_HEATSHRINK'):
     licenses += '\n' + (root/license_name).read_text()
 page = page.replace('/*WORKER*/', '/*\n' + licenses + '\n*/\n' + worker)
 (root.parent / 'config.html').write_text(page.replace('__STATE__', '%7B%7D'))
-(root.parent / 'src/pkjs/page.json').write_text(json.dumps({'html': page}))
+(root.parent / 'src/pkjs/page.json').write_text(json.dumps({'html': page}, separators=(',', ':')))

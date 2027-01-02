@@ -13,6 +13,8 @@ static void changed(int page) {
     return;
   int rev = version(deck) + 1;
   persist_write_int(VERSION_KEY(deck), rev);
+  if (!connection_service_peek_pebble_app_connection())
+    return;
   DictionaryIterator *out;
   if (app_message_outbox_begin(&out) != APP_MSG_OK)
     return;

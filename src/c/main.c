@@ -17,6 +17,9 @@ static int today(void) {
 #ifdef PBL_TOUCH
 static bool touching;
 #endif
+static bool in_focus = true;
+static uint32_t card_layout_gen = 1, cached_layout_gen;
+static int cached_layout_wide;
 #define SEEDED_KEY 5
 #define HIDDEN_KEY 4
 #define SESSION_KEY 3
@@ -344,30 +347,36 @@ static void load_picture(int bank, const char *side) {
   int value = 0;
 #ifdef PBL_COLOR
   int remaining = 0;
-#endif
-  for (int i = 0; i < w * h; i++) {
-    int x = i % w, y = i / w;
-#ifdef PBL_COLOR
-    if (!remaining) {
-      value = read_pixel_byte(&r);
-      remaining = 1;
-      if (value >= 128) {
-        remaining = value & 127;
-        value = read_pixel_byte(&r);
-      }
-      if (!remaining || value < 0 || value > 63)
-        goto bad;
-    }
-    pixels[y * stride + x] = 0xc0 | value;
-    remaining--;
 #else
-    if (i % 8 == 0)
-      value = read_pixel_byte(&r);
-    if (value < 0)
-      goto bad;
-    if (value & (1 << (i % 8)))
-      pixels[y * stride + x / 8] |= 1 << (x % 8);
+  int bit = 0;
 #endif
+  for (int y = 0; y < h; y++) {
+    uint8_t *row = pixels + y * stride;
+    for (int x = 0; x < w; x++) {
+#ifdef PBL_COLOR
+      if (!remaining) {
+        value = read_pixel_byte(&r);
+        remaining = 1;
+        if (value >= 128) {
+          remaining = value & 127;
+          value = read_pixel_byte(&r);
+        }
+        if (!remaining || value < 0 || value > 63)
+          goto bad;
+      }
+      row[x] = 0xc0 | value;
+      remaining--;
+#else
+      if (!bit) {
+        value = read_pixel_byte(&r);
+        if (value < 0)
+          goto bad;
+      }
+      if (value & (1 << bit))
+        row[x >> 3] |= 1 << (x & 7);
+      bit = (bit + 1) & 7;
+#endif
+    }
   }
   return;
 bad:
@@ -381,6 +390,7 @@ static void reset_scroll(void) {
     picture = NULL;
   }
   offset_y = travel = 0;
+  card_layout_gen++;
   layer_set_hidden(scroll_layer, true);
 }
 #include "typography.h"
@@ -489,7 +499,7 @@ static AppTimer *preview_timer;
 static void request_preview(void *unused) {
   preview_timer = NULL;
   if ((mode != QUESTION && mode != ANSWER) || current()->token >= 0 ||
-      good_seconds)
+      good_seconds || !connection_service_peek_pebble_app_connection())
     return;
   DictionaryIterator *out;
   if (app_message_outbox_begin(&out) != APP_MSG_OK)
@@ -668,6 +678,7 @@ static bool guide_pair(int index) {
 static void choose(void) {
   question_offset = answer_offset = 0;
   rating = false;
+  card_layout_gen++;
   reset_scroll();
   if (timer) {
     app_timer_cancel(timer);
@@ -676,8 +687,15 @@ static void choose(void) {
   index_now = pick_card(!limits[option] || left > 0);
   if (index_now < 0) {
     mode = REST;
-    uint32_t wait = earliest() - time(NULL);
-    timer = app_timer_register(wait > 120 ? 60000 : 1000, refresh, NULL);
+    uint32_t due = earliest();
+    if (due != UINT32_MAX && in_focus) {
+      uint32_t now = time(NULL);
+      uint32_t wait = due > now ? due - now : 0;
+      uint32_t delay = wait < 60     ? 1000
+                       : wait < 3600 ? ((wait % 60) ? (wait % 60) : 60) * 1000
+                                     : 60000;
+      timer = app_timer_register(delay, refresh, NULL);
+    }
   } else {
     mode = QUESTION;
     memset(pair, 0, sizeof(pair));
@@ -784,6 +802,7 @@ static void undo_grade(void) {
 
 static void close_actions(void) {
   mode = previous;
+  card_layout_gen++;
   if (mode == REST)
     choose();
   else {
@@ -861,6 +880,7 @@ static void flip_side(void) {
     answer_offset = offset_y;
   reset_scroll();
   rating = false;
+  card_layout_gen++;
   if (mode == QUESTION) {
     answered();
     if (!preview_timer && current()->token < 0 && !good_seconds) request_preview(NULL);
@@ -889,10 +909,12 @@ static void press_button(ButtonId b) {
       return;
     }
     mode = MENU;
-    DictionaryIterator *out;
-    if (app_message_outbox_begin(&out) == APP_MSG_OK) {
-      dict_write_int32(out, MESSAGE_KEY_Index, -9);
-      app_message_outbox_send();
+    if (connection_service_peek_pebble_app_connection()) {
+      DictionaryIterator *out;
+      if (app_message_outbox_begin(&out) == APP_MSG_OK) {
+        dict_write_int32(out, MESSAGE_KEY_Index, -9);
+        app_message_outbox_send();
+      }
     }
   } else if (mode == MENU) {
     if (!select)
@@ -1261,73 +1283,82 @@ static void draw(Layer *layer, GContext *ctx) {
   label(ctx, notice ? notice : top, studying ? SMALL : (w >= 200 ? MED : SMALL),
         margin, w * 3 / 4, accent);
 
-  main = display_text(main, rendered);
-  // Use the same full character set for every non-ASCII card and deck title.
-  use_unicode = false;
-  for (const unsigned char *c = (const unsigned char *)main; *c; c++) {
-    if (*c < 128)
-      continue;
-    if (!unicode_font)
-      unicode_font = fonts_load_custom_font(
-          resource_get_handle(RESOURCE_ID_FONT_UNICODE_18));
-    use_unicode = unicode_font != NULL;
-    break;
-  }
-  const char *font = BIG;
-  if (graphics_text_layout_get_content_size(
-          main, fonts_get_system_font(font), GRect(0, 0, wide, 200),
-          GTextOverflowModeWordWrap, GTextAlignmentCenter)
-          .h > 62)
-    font = MED;
-  if (graphics_text_layout_get_content_size(
-          main, fonts_get_system_font(font), GRect(0, 0, wide, 200),
-          GTextOverflowModeWordWrap, GTextAlignmentCenter)
-          .h > 62)
-    font = SMALL;
-  if (w >= 200 && strlen(main) < 9 &&
-      graphics_text_layout_get_content_size(
-          main, fonts_get_system_font(FONT_KEY_BITHAM_42_BOLD),
-          GRect(0, 0, wide, 200), GTextOverflowModeWordWrap,
-          GTextAlignmentCenter)
-              .h < 60)
-    font = FONT_KEY_BITHAM_42_BOLD;
   bool scrolling = false;
+  const char *font = BIG;
   if (studying) {
     // Both reading fonts advance by 18 pixels. Keep full lines visible.
     int height = (h - 2 * margin - 28) / 18 * 18;
     if (picture && gbitmap_get_bounds(picture).size.w > wide)
       wide = gbitmap_get_bounds(picture).size.w;
-    int x = (w - wide) / 2 - 5;
-    if (x < 0)
-      x = 0;
-    GRect area = GRect(0, 0, wide, 30000);
-    text_height = measure_card(main, wide, w);
-    vector_text = text_height > 0;
-    if (vector_text && !picture)
-      x = (w - wide) / 2;
-    if (!vector_text)
-      text_height = graphics_text_layout_get_content_size(
-                        main, card_font(), area, GTextOverflowModeWordWrap,
-                        GTextAlignmentCenter)
-                        .h;
-    if (picture) {
-      int ph = gbitmap_get_bounds(picture).size.h;
-      int content = ph + (*main ? text_height + (vector_text ? 3 : 6) : 0);
-      picture_top = content < height ? (height - content) / 2 : 0;
-      caption_top = picture_top + ph + 2;
-      text_height = content;
-    } else
-      caption_top = text_height < height
-                        ? (height - text_height) / 2 - (vector_text ? 0 : 2)
-                        : 0;
-    travel =
-        text_height > height ? text_height - height + (vector_text ? 0 : 5) : 0;
+    if (cached_layout_gen != card_layout_gen || cached_layout_wide != wide) {
+      main = display_text(main, rendered);
+      use_unicode = false;
+      for (const unsigned char *c = (const unsigned char *)main; *c; c++) {
+        if (*c < 128)
+          continue;
+        if (!unicode_font)
+          unicode_font = fonts_load_custom_font(
+              resource_get_handle(RESOURCE_ID_FONT_UNICODE_18));
+        use_unicode = unicode_font != NULL;
+        break;
+      }
+      int x = (w - wide) / 2 - 5;
+      if (x < 0)
+        x = 0;
+      GRect area = GRect(0, 0, wide, 30000);
+      text_height = measure_card(main, wide, w);
+      vector_text = text_height > 0;
+      if (vector_text && !picture)
+        x = (w - wide) / 2;
+      if (!vector_text)
+        text_height = graphics_text_layout_get_content_size(
+                          main, card_font(), area, GTextOverflowModeWordWrap,
+                          GTextAlignmentCenter)
+                          .h;
+      if (picture) {
+        int ph = gbitmap_get_bounds(picture).size.h;
+        int content = ph + (*main ? text_height + (vector_text ? 3 : 6) : 0);
+        picture_top = content < height ? (height - content) / 2 : 0;
+        caption_top = picture_top + ph + 2;
+        text_height = content;
+      } else
+        caption_top = text_height < height
+                          ? (height - text_height) / 2 - (vector_text ? 0 : 2)
+                          : 0;
+      travel = text_height > height
+                   ? text_height - height + (vector_text ? 0 : 5)
+                   : 0;
+      if (vector_text || picture || use_unicode || travel) {
+        layer_set_frame(scroll_layer, GRect(x, y - height / 2, wide, height));
+        layer_set_hidden(scroll_layer, false);
+      }
+      cached_layout_gen = card_layout_gen;
+      cached_layout_wide = wide;
+    } else {
+      main = rendered;
+    }
     if (vector_text || picture || use_unicode || travel) {
       scrolling = true;
-      layer_set_frame(scroll_layer, GRect(x, y - height / 2, wide, height));
-      layer_set_hidden(scroll_layer, false);
       layer_mark_dirty(scroll_layer);
     } else {
+      GRect area = GRect(0, 0, wide, 30000);
+      if (graphics_text_layout_get_content_size(
+              main, fonts_get_system_font(font), GRect(0, 0, wide, 200),
+              GTextOverflowModeWordWrap, GTextAlignmentCenter)
+              .h > 62)
+        font = MED;
+      if (graphics_text_layout_get_content_size(
+              main, fonts_get_system_font(font), GRect(0, 0, wide, 200),
+              GTextOverflowModeWordWrap, GTextAlignmentCenter)
+              .h > 62)
+        font = SMALL;
+      if (w >= 200 && strlen(main) < 9 &&
+          graphics_text_layout_get_content_size(
+              main, fonts_get_system_font(FONT_KEY_BITHAM_42_BOLD),
+              GRect(0, 0, wide, 200), GTextOverflowModeWordWrap,
+              GTextAlignmentCenter)
+                  .h < 60)
+        font = FONT_KEY_BITHAM_42_BOLD;
       while (graphics_text_layout_get_content_size(
                  main, fonts_get_system_font(font), area,
                  GTextOverflowModeWordWrap, GTextAlignmentCenter)
@@ -1380,6 +1411,36 @@ static void draw(Layer *layer, GContext *ctx) {
                 length),
           2, GCornersAll);
     }
+  } else {
+    cached_layout_gen = 0;
+    main = display_text(main, rendered);
+    use_unicode = false;
+    for (const unsigned char *c = (const unsigned char *)main; *c; c++) {
+      if (*c < 128)
+        continue;
+      if (!unicode_font)
+        unicode_font = fonts_load_custom_font(
+            resource_get_handle(RESOURCE_ID_FONT_UNICODE_18));
+      use_unicode = unicode_font != NULL;
+      break;
+    }
+    if (graphics_text_layout_get_content_size(
+            main, fonts_get_system_font(font), GRect(0, 0, wide, 200),
+            GTextOverflowModeWordWrap, GTextAlignmentCenter)
+            .h > 62)
+      font = MED;
+    if (graphics_text_layout_get_content_size(
+            main, fonts_get_system_font(font), GRect(0, 0, wide, 200),
+            GTextOverflowModeWordWrap, GTextAlignmentCenter)
+            .h > 62)
+      font = SMALL;
+    if (w >= 200 && strlen(main) < 9 &&
+        graphics_text_layout_get_content_size(
+            main, fonts_get_system_font(FONT_KEY_BITHAM_42_BOLD),
+            GRect(0, 0, wide, 200), GTextOverflowModeWordWrap,
+            GTextAlignmentCenter)
+                .h < 60)
+      font = FONT_KEY_BITHAM_42_BOLD;
   }
   if (mode == MENU && use_unicode) {
     GRect box = GRect((w - wide) / 2, 0, wide, h / 3);
@@ -2117,6 +2178,34 @@ static void preload(void) {
   persist_write_int(SEEDED_KEY, 3);
 }
 
+static void focus_will_change(bool focused) {
+  if (focused)
+    return;
+  in_focus = false;
+  stop_voice();
+  if (timer) {
+    app_timer_cancel(timer);
+    timer = NULL;
+  }
+#ifdef PBL_TOUCH
+  touching = false;
+  touch_service_unsubscribe();
+#endif
+}
+
+static void focus_did_change(bool focused) {
+  if (!focused || in_focus)
+    return;
+  in_focus = true;
+#ifdef PBL_TOUCH
+  touch_service_subscribe(touch, NULL);
+#endif
+  if (mode == REST)
+    choose();
+  else
+    layer_mark_dirty(root);
+}
+
 int main(void) {
 
   for (int i = 0; i < SLOTS; i++) {
@@ -2199,10 +2288,24 @@ int main(void) {
 #ifdef PBL_TOUCH
   touch_service_subscribe(touch, NULL);
 #endif
+  app_focus_service_subscribe_handlers((AppFocusHandlers){
+      .will_focus = focus_will_change,
+      .did_focus = focus_did_change,
+  });
   app_event_loop();
+  app_focus_service_unsubscribe();
+  wakeup_service_subscribe(NULL);
 #ifdef PBL_TOUCH
-  touch_service_unsubscribe();
+  if (in_focus)
+    touch_service_unsubscribe();
 #endif
+  if (timer)
+    app_timer_cancel(timer);
+  if (preview_timer)
+    app_timer_cancel(preview_timer);
+  if (ack_timer)
+    app_timer_cancel(ack_timer);
+  free(blocks);
   if (study_font)
     ffont_destroy(study_font);
   reset_scroll();
