@@ -1,7 +1,7 @@
 {
   "name": "recall",
   "author": "fsargent",
-  "version": "1.23.0",
+  "version": "1.41.1",
   "keywords": [
     "pebble-app"
   ],
@@ -19,6 +19,15 @@
     "capabilities": [
       "configurable"
     ],
+    "usesPermissions": [
+      {
+        "name": "Internet",
+        "parameters": { "domains": ["repple.sh"] },
+        "reason": "Sync selected decks and reviews with Repple when connected.",
+        "required": false
+      }
+    ],
+    "configPage": "config.html",
     "enableMultiJS": true,
     "targetPlatforms": [
       "emery",
@@ -50,7 +59,8 @@
       "Media",
       "Color",
       "SwapRating",
-      "Speaker"
+      "Speaker",
+      "Codec"
     ],
     "resources": {
       "media": [

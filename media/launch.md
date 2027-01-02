@@ -4,36 +4,23 @@
 
 **Recall — Flashcards**
 
-Bring an Anki deck to your Pebble, pictures included. Recall opens .apkg files on your phone and runs FSRS-7 spaced repetition on your watch. Tap Up to reveal a short answer and Up again to pass. Missed it? Tap Down and try again in a minute.
+Review Anki flashcards on Pebble in two taps. Connect Repple to get due text cards and send Good and Again ratings back automatically. If you use the [Repple Sync add-on](https://repple.sh/learn/anki-sync/), click **Repple** in Anki Desktop after studying to bring those reviews back to linked cards.
 
-Start with an eight-card guide or jump into 500 flashcards covering French, Spanish, Italian, flags and world capitals. You can remove any starter deck.
+Prefer to study independently? Import an Anki package directly for pictures and local FSRS-7 scheduling, or try the 500 starter cards. Direct imports start a separate review history.
 
-Bring your own cards
-• Open Recall on the watch, then open Settings in the Pebble phone app. Pick an Anki package, CSV or TSV file, or paste question and answer pairs.
-• Keep chapters together or choose a subdeck. Recall recognizes reversed cards and simple fill-in-the-blank cards.
-• Search the preview, ignore individual cards and see why others were skipped. Check for unsupported characters before you save.
-• Preview sizes for up to 16 decks. Time 2 and 2 Duo can import and replay Anki recordings up to 5 seconds (experimental).
-
-Practice at your pace
-• Study away from your phone. The watch stores the full decks you import and schedules each review from your answers.
-• Due reviews come first. Choose 5, 10, 20 or unlimited unseen cards per session. Set a daily reminder to open Recall on your wrist.
-• Arrows mean scroll. Thumbs mean rate. Revisit a question without losing your place on either side. Swap Up and Select when rating if you prefer the middle button.
-• Hold Select to rate before revealing the answer, skip a card for now or hide it until you restore it.
-
-Which flashcard app fits?
-Koishi focuses on Japanese kana. Toaster’s Flashcards offers four grades, SM-2 scheduling and streaks. Recall pairs direct Anki package imports with two grades and FSRS-7, so a quick review can take just two taps.
-
-Anki package import is in beta. Recall keeps the first supported picture on each side. Image occlusion and interactive templates aren’t supported. Reviews start fresh on Pebble and don’t sync back to Anki. No Anki account required.
+Use the [store description](../store-assets/description.txt) for the full listing.
 
 **Gallery order** — question, answer, flag, French deck, card menu. Use the numbered files in store-assets/screens for emery, gabbro and flint. Lead with the actual card so the app makes sense at thumbnail size.
 
 ## Pebble community post
 
-**Recall brings flashcards to Pebble with Anki imports and FSRS-7**
+**Study Anki flashcards on Pebble and bring reviews back through Repple**
 
-I built Recall because I wanted a few flashcards while waiting for the kettle. Tap Up to flip and Up again to pass, or Down to try again. FSRS-7 schedules reviews on the watch.
+I built Recall because I wanted a few flashcards while waiting for the kettle. Tap Up to flip and Up again to pass, or Down to try again.
 
-On modern watches the beta includes 500 cards across French, Italian, Spanish, flags and world capitals. You can also bring your own decks from CSV or an Anki export. Practice works away from your phone.
+With Repple connected, Recall checks for due text cards when you open it and sends ratings back as you study. If you already use Anki, link your collection with [Repple Sync](https://repple.sh/learn/anki-sync/). Click Repple in Anki Desktop after studying to bring reviews back to linked cards.
+
+On modern watches the beta includes 500 cards across French, Italian, Spanish, flags and world capitals. You can also bring your own decks from CSV or an Anki export. Direct imports use FSRS-7 on the watch and keep a separate review history.
 
 I'd love to hear what you want to learn next. If you try importing, which watch and phone did you use, and where did you get stuck?
 

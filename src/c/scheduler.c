@@ -204,3 +204,26 @@ Card unpack_card(Packed p) {
                 1 + ((p.state >> 2) & 15) * .6f,
                 1 + (p.state & 3)};
 }
+
+uint32_t preview_seconds(Card card, uint32_t now, bool good) {
+  if (!card.stage)
+    card.stage = FIRST_RECALL;
+  recall(&card, now, good);
+  if (!good)
+    copied(&card, now);
+  return card.due > now ? card.due - now : 0;
+}
+
+// Only remote queues use this layout. Keep the original grade byte, plus
+// 24-bit answer time and an undo generation to disambiguate rapid regrades.
+Packed remote_record(Packed previous, uint8_t grade, uint32_t ms) {
+  uint16_t generation = previous.slow | (previous.fast << 8);
+  if (!grade) {
+    generation++;
+    ms = 0;
+  }
+  return (Packed){.due = {grade, ms, ms >> 8},
+                  .elapsed = ms >> 16,
+                  .slow = generation,
+                  .fast = generation >> 8};
+}

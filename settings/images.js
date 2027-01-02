@@ -21,7 +21,6 @@ async function thumbnail(bytes, color) {
       img.src = url;
     });
     const scale = Math.min(
-      1,
       (color ? 144 : 112) / img.naturalWidth,
       (color ? 96 : 68) / img.naturalHeight,
     );
@@ -35,15 +34,31 @@ async function thumbnail(bytes, color) {
       Math.round(img.naturalHeight * scale),
     ));
     const ctx = canvas.getContext("2d");
-    ctx.fillStyle = "white";
-    ctx.fillRect(0, 0, w, h);
+    // Keep small pixel art sharp while fitting the same watch bounds.
+    ctx.imageSmoothingEnabled = scale < 2;
     ctx.drawImage(img, 0, 0, w, h);
     const image = ctx.getImageData(0, 0, w, h),
       p = image.data;
+    // Choose a contrasting matte from visible ink only. Transparent PNGs
+    // often have black RGB values in the fully transparent background.
+    let ink = 0, weight = 0;
+    for (let j = 0; j < p.length; j += 4) {
+      const alpha = p[j + 3];
+      ink += alpha * (0.299 * p[j] + 0.587 * p[j + 1] + 0.114 * p[j + 2]);
+      weight += alpha;
+    }
+    if (!weight) return null;
+    const matte = ink > 160 * weight ? 0 : 255;
     const pixels = [],
       bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
     for (let i = 0; i < w * h; i++) {
       const j = i * 4;
+      const alpha = p[j + 3];
+      if (alpha < 255) {
+        for (let c = 0; c < 3; c++)
+          p[j + c] = (p[j + c] * alpha + matte * (255 - alpha)) / 255;
+        p[j + 3] = 255;
+      }
       if (color) {
         let v = 0;
         for (let c = 0; c < 3; c++) {

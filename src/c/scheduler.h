@@ -27,3 +27,5 @@ typedef struct {
 } Packed;
 Packed pack_card(Card c);
 Card unpack_card(Packed p);
+uint32_t preview_seconds(Card card, uint32_t now, bool good);
+Packed remote_record(Packed previous, uint8_t grade, uint32_t ms);

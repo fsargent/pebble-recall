@@ -30,6 +30,7 @@ offsets.append(header_size + len(payload))
 (root / 'cards.bin').write_bytes(pack(f'<{len(offsets)}H', *offsets) + payload)
 
 import json
+(root.parent / 'src/pkjs/starter-text.json').write_text(json.dumps([cards[i:i+100] for i in range(0,400,100)] + [cards[400:408], cards[416:]]))
 settings = root.parent / 'settings'
 image_name = (settings / 'image-name.js').read_text()
 page = (settings / 'index.html').read_text().replace('/*PARSER*/', image_name + (settings / 'import.js').read_text())
@@ -51,12 +52,14 @@ page = page.replace("/*IMAGES*/", (settings / "images.js").read_text())
 # Bundle the worker locally. The phone only inflates SQLite when opening an APKG.
 from base64 import b64encode
 vendor = settings / 'vendor'
+page = page.replace('/*ACCOUNT*/', (vendor/'sha256.js').read_text() + '\n;' + (settings/'account.js').read_text())
 worker = '\n;\n'.join((vendor / f).read_text() for f in ('fflate.js','fzstd.js','sql.js'))
 worker += '\n;' + image_name + (settings / 'apkg.js').read_text().replace('__WASM__', b64encode((vendor/'sql.wasm.gz').read_bytes()).decode())
 assert '</script' not in worker.lower()
 licenses = '\n'.join(p.read_text() for p in sorted(vendor.glob('*.LICENSE')))
 licenses += '\n' + (root/'LICENSE_DEJAVU').read_text() + '\n' + (root/'LICENSE_FLAG_ICONS').read_text()
-for license_name in ('LICENSE_LATO', 'LICENSE_PBLKIT'):
+for license_name in ('LICENSE_LATO', 'LICENSE_PBLKIT', 'LICENSE_HEATSHRINK'):
     licenses += '\n' + (root/license_name).read_text()
 page = page.replace('/*WORKER*/', '/*\n' + licenses + '\n*/\n' + worker)
+(root.parent / 'config.html').write_text(page.replace('__STATE__', '%7B%7D'))
 (root.parent / 'src/pkjs/page.json').write_text(json.dumps({'html': page}))

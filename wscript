@@ -20,6 +20,9 @@ def configure(ctx):
     change after calling ctx.load('pebble_sdk') and make sure to set the correct environment first.
     Universal configuration: add your change prior to calling ctx.load('pebble_sdk').
     """
+    # The SDK validates the bundled configPage during configure on clean builds.
+    import runpy
+    runpy.run_path(ctx.path.make_node('decks.py').abspath())
     ctx.load('pebble_sdk')
 
 

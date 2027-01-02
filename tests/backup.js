@@ -164,3 +164,140 @@ resumed.message({
 assert.equal(take(-6).State, 0);
 assert.equal(resumed.summary(lib).saved, 0);
 console.log("Interrupted scans resume and reject mixed revisions");
+
+// Compare the same workload across negotiated inbox sizes. Decode every
+// record so fewer messages cannot mask skipped cards or damaged media.
+for (const [payload, expected] of [
+  [0, 191],
+  [1536, 81],
+  [3072, 41]
+]) {
+  data.clear();
+  launch();
+  take(-1);
+  message({ Index: 0, Size: payload, Now: 22, Block: 16, Color: 1, Slots: 16 });
+  const cards = Array.from({ length: 1000 }, (_, i) => [
+    "Français " + i,
+    "English " + i
+  ]);
+  const sample = Buffer.alloc(98304);
+  for (let i = 0; i < sample.length; i++) sample[i] = i % 251;
+  events.webviewclosed({
+    response: encodeURIComponent(
+      JSON.stringify({
+        block: true,
+        name: "Benchmark",
+        cards,
+        media: sample.toString("base64"),
+        mediaSize: sample.length
+      })
+    )
+  });
+  const token = sent[0].Token;
+  let index = 0,
+    rounds = 0;
+  while (index >= 0) {
+    const msg = take(index);
+    rounds++;
+    if (index < 20000) {
+      const bytes = Buffer.from(msg.Block);
+      assert(bytes.length <= (payload || 1000));
+      let offset = 0;
+      while (offset < bytes.length) {
+        if (!msg.State) offset += 7;
+        const pair = Buffer.from(cards[index++].join("\0") + "\0");
+        assert.deepEqual(bytes.subarray(offset, offset + pair.length), pair);
+        offset += pair.length;
+      }
+      if (index === cards.length) index = 20000;
+    } else {
+      const offset = index - 20000;
+      assert.equal(
+        msg.Block.length,
+        Math.min(payload || 768, sample.length - offset)
+      );
+      assert.deepEqual(
+        Buffer.from(msg.Block),
+        sample.subarray(offset, offset + msg.Block.length)
+      );
+      index += msg.Block.length;
+      if (index === 20000 + sample.length) index = -1;
+    }
+    message({ Token: token, Ack: index });
+  }
+  assert.equal(rounds, expected);
+  take(-1);
+  message({
+    Index: 1,
+    Token: token,
+    Title: "Benchmark",
+    Count: 1000,
+    Revision: 0,
+    Size: 130000
+  });
+  take(-1);
+  message({ Index: 0, Size: payload, Now: 22, Block: 16, Color: 1, Slots: 16 });
+  assert.equal(sent.length, 0);
+  assert.deepEqual(JSON.parse(data.get("reviews." + token)), {});
+}
+console.log(
+  "Transfer sizes, UTF-8 packing, media and fresh backup shortcut passed"
+);
+
+// A grouped progress reply can end with a partial page and hidden bits.
+data.clear();
+launch();
+take(-1);
+message({
+  Index: 1,
+  Token: 2147483647,
+  Title: "French",
+  Count: 17,
+  Revision: 7,
+  Size: 900
+});
+take(-1);
+message({ Index: 0, Size: 1536, Now: 23, Block: 16, Slots: 16 });
+assert.equal(take(-6).Size, 1024);
+const firstPage = Array(114).fill(0),
+  lastPage = [1, 0, 1, 2, 3, 4, 5, 6, 7];
+firstPage[21] = 5;
+message({
+  Index: -6,
+  Token: 2147483647,
+  State: 0,
+  Ack: -1,
+  Revision: 7,
+  Block: firstPage.concat(lastPage)
+});
+assert.deepEqual(JSON.parse(data.get("reviews.2147483647")), {
+  0: firstPage,
+  1: lastPage
+});
+console.log("Batched progress with partial page and hidden cards passed");
+
+// A failed decompression must not commit a partial deck. The watch clears
+// staging before sending -4. Restart the same token with compression disabled.
+data.clear();
+launch();
+take(-1);
+message({ Index: 0, Size: 3072, Codec: 1, Now: 24, Block: 16, Slots: 16 });
+events.webviewclosed({
+  response: encodeURIComponent(
+    JSON.stringify({
+      block: true,
+      name: "Fallback",
+      cards: Array(300).fill(["Bonjour", "Hello"])
+    })
+  )
+});
+const zipped = take(0);
+assert.equal(zipped.Codec, 1);
+message({ Token: zipped.Token, Ack: -4 });
+const reset = take(0);
+assert.equal(reset.Token, zipped.Token);
+assert.equal(reset.Codec, undefined);
+assert.equal(reset.State, 1);
+message({ Token: zipped.Token, Ack: 128 });
+assert.equal(take(128).Codec, undefined);
+console.log("Negotiated compression and plain retry passed");

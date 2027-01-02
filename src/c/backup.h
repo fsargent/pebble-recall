@@ -80,8 +80,11 @@ static void backup_message(DictionaryIterator *it, int command, int token) {
     return;
   }
   Deck *d = &library[slot];
-  uint8_t data[256];
-  int n = 0, next = cursor + 1;
+  static uint8_t data[1024];
+  Tuple *size = dict_find(it, MESSAGE_KEY_Size);
+  bool batch = payload_limit >= 1536 && size && size->length == 4 &&
+               size->value->int32 == 1024;
+  int n = 0, next = cursor;
   if (command == -7) {
     if (cursor >= (d->count + BLOCK - 1) / BLOCK ||
         !merge_progress(d, cursor, dict_find(it, MESSAGE_KEY_Hidden))) {
@@ -93,34 +96,57 @@ static void backup_message(DictionaryIterator *it, int command, int token) {
     ack(cursor + 1, token);
     return;
   }
+  // Coalesce complete storage segments. The next cursor can also be
+  // used by older single-segment clients after a mid-backup update.
   if (cursor < TEXT_CURSOR) {
     if (cursor * BLOCK >= d->count)
       return;
-    n = read_progress(d, cursor, data);
-    if (!n)
-      return;
-    if (next * BLOCK >= d->count)
-      next = -1;
-  } else if (cursor < MEDIA_CURSOR) {
-    int group = (cursor - TEXT_CURSOR) / 16, part = (cursor - TEXT_CURSOR) % 16;
-    if (group * 4 >= d->count)
-      return;
-    n = persist_read_data(segment(d->bank, group * 4, part), data,
-                          sizeof(data));
-    if (n <= 0)
-      return;
-    if (part == 15 || !persist_exists(segment(d->bank, group * 4, part + 1)))
-      next = (group + 1) * 4 >= d->count ? MEDIA_CURSOR
-                                         : TEXT_CURSOR + (group + 1) * 16;
-  } else {
-    int key = IMAGE_KEY(d->bank, cursor - MEDIA_CURSOR);
-    if (persist_exists(key)) {
-      n = persist_read_data(key, data, sizeof(data));
-      if (n <= 0)
+    do {
+      int len = read_progress(d, next++, data + n);
+      if (!len)
         return;
-    }
-    if (!n || !persist_exists(key + 1))
-      next = -1;
+      n += len;
+      if (next * BLOCK >= d->count) {
+        next = -1;
+        break;
+      }
+    } while (batch && next - cursor < 8 && next % 32);
+  } else if (cursor < MEDIA_CURSOR) {
+    do {
+      int group = (next - TEXT_CURSOR) / 16, part = (next - TEXT_CURSOR) % 16;
+      if (group * 4 >= d->count)
+        return;
+      int key = segment(d->bank, group * 4, part);
+      int len = persist_get_size(key);
+      if (len <= 0 || len > 256)
+        return;
+      if (n + len > (int)sizeof(data))
+        break;
+      if (persist_read_data(key, data + n, len) != len)
+        return;
+      n += len;
+      next++;
+      if (part == 15 || !persist_exists(segment(d->bank, group * 4, part + 1)))
+        next = (group + 1) * 4 >= d->count ? MEDIA_CURSOR
+                                           : TEXT_CURSOR + (group + 1) * 16;
+    } while (batch && next < MEDIA_CURSOR && n < 1024 && next - cursor < 256);
+  } else {
+    do {
+      int key = IMAGE_KEY(d->bank, next - MEDIA_CURSOR);
+      if (!persist_exists(key)) {
+        next = -1;
+        break;
+      }
+      int len = persist_read_data(key, data + n, 256);
+      if (len <= 0)
+        return;
+      n += len;
+      next++;
+      if (!persist_exists(key + 1)) {
+        next = -1;
+        break;
+      }
+    } while (batch && next - cursor < 4);
   }
   DictionaryIterator *out;
   if (app_message_outbox_begin(&out) != APP_MSG_OK)

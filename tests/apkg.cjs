@@ -40,6 +40,49 @@ const { html } = require("../src/pkjs/page.json");
         window.sent = data;
       };
     });
+    const contrast = await page.evaluate(async () => {
+      const results = [];
+      for (const color of [true, false]) {
+        for (const ink of ["white", "black"]) {
+          const input = document.createElement("canvas");
+          input.width = 9;
+          input.height = 6;
+          const ctx = input.getContext("2d");
+          ctx.fillStyle = ink;
+          ctx.fillRect(3, 1, 3, 4);
+          const png = await new Promise(resolve => input.toBlob(resolve));
+          const output = await thumbnail(new Uint8Array(await png.arrayBuffer()), color);
+          const img = new Image();
+          img.src = output.preview;
+          await img.decode();
+          input.width = img.width;
+          input.height = img.height;
+          ctx.drawImage(img, 0, 0);
+          results.push([img.width, img.height, ctx.getImageData(0, 0, 1, 1).data[0],
+            ctx.getImageData(img.width/2, img.height/2, 1, 1).data[0]]);
+        }
+      }
+      return results;
+    });
+    assert.deepEqual(contrast, [[144,96,0,255],[144,96,255,0],[102,68,0,255],[102,68,255,0]]);
+    console.log("Small images fill available space with contrasting backgrounds on both display types");
+    assert(await page.isVisible("#localImport"));
+    assert(await page.isHidden("#rpKey"));
+    await page.click("#pasteMode");
+    await page.fill("#source", "Paris | France");
+    await page.click("#rpManual summary");
+    assert(await page.isVisible("#localImport"));
+    assert.equal(await page.locator("#rpKey").isVisible(), true);
+    await page.fill("#rpKey", "pk_example");
+    await page.click("#rpConnect");
+    assert.deepEqual(await page.evaluate(() => window.sent), {
+      repple: { action: "connect", key: "pk_example" },
+    });
+    assert.equal(await page.inputValue("#rpKey"), "");
+    await page.click("#rpManual summary");
+    assert.equal(await page.inputValue("#source"), "Paris | France");
+    await page.fill("#source", "");
+    await page.click("#fileMode");
     assert.match(await page.innerText("#backupStatus"), /0 of 1 decks/);
     await page.locator("#recovery").getByText("Restore", {exact:true}).click();
     assert.deepEqual(await page.evaluate(() => window.sent), {recover:77});
@@ -53,6 +96,7 @@ const { html } = require("../src/pkjs/page.json");
         .evaluateAll(nodes => nodes.map(node => node.id)),
       ["session", "swapRating", "reminder", "clock"],
     );
+    await page.click("#guide summary");
     assert.match(await page.innerText("#guide"), /revisit the question without grading/);
     const swap = page.getByLabel("Swap Up and Select when rating");
     assert.equal(await swap.isChecked(), false);
@@ -342,6 +386,82 @@ const { html } = require("../src/pkjs/page.json");
     assert.ok(await page.textContent("#loading"));
     assert.equal(await page.isEnabled("#send"), false);
     console.log("Invalid file cleared prior selection");
+    state.repple = {
+      connected: true, auto: true, message: "Choose a deck.", selected: ["b"],
+      decks: [{ id: "a", name: "Spanish" }, { id: "b", name: "French <Basics>", path:"French <Basics>",count:14 }],
+    };
+    await page.goto("data:text/html;charset=utf-8," +
+      encodeURIComponent(html.replace("__STATE__", encodeURIComponent(JSON.stringify(state)))));
+    await page.evaluate(() => { window.closeWith = data => { window.sent = data; }; });
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.setViewportSize({width: 320, height: 740});
+    for (const width of [320, 390, 430]) {
+      await page.setViewportSize({width, height:740});
+      const gap = await page.evaluate(() => el("space").getBoundingClientRect().top -
+        el("rpLoad").getBoundingClientRect().bottom);
+      assert(gap >= 14, "Sync and storage overlap at width " + width);
+    }
+    await page.setViewportSize({width:320, height:740});
+    assert.equal(await page.isVisible("#rpBadge"), true);
+    assert.equal(await page.isVisible("#rpKey"), false);
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    assert.deepEqual(await page.locator(".panel h2").allTextContents(),
+      ["Decks", "Practice", "Import a deck", "Repple account"]);
+    assert(await page.isVisible("#localImport"));
+    assert(await page.isVisible("#file"));
+    assert.equal(await page.locator("#rpDeck").count(),0);
+    assert.equal(await page.locator("#library article").filter({hasText:"French <Basics>"}).count(),1);
+    await page.click("#rpLoad");
+    assert(await page.isVisible("#rpConsent"));
+    await page.click("#rpCancel");
+    assert.equal(await page.evaluate(()=>window.sent),undefined);
+    await page.click("#rpLoad");
+    await page.click("#rpApprove");
+    assert.deepEqual(await page.evaluate(()=>window.sent),{repple:{action:"sync",confirm:true}});
+    await page.evaluate(()=>{
+      window.sent=undefined;rp.unified=true;
+      rp.bindings=[{deck:"b",token:-7,remaining:3}];
+      lib.decks.push({name:"Repple · French",token:-7,count:4});
+      showRepple();renderLibrary();
+    });
+    assert.equal(await page.locator("#library article").filter({hasText:"French <Basics>"}).count(),1);
+    assert.match(await page.innerText("#library"),/3 on watch/);
+    await page.evaluate(()=>{
+      lib.decks.push({name:"Photo deck",token:42,count:8,mediaSize:1200},{name:"Text deck",token:43,count:3});
+      renderLibrary();
+    });
+    const photoRow=page.locator("#library article").filter({hasText:"Photo deck"});
+    assert(await photoRow.getByRole("img",{name:"Watch only"}).isVisible());
+    assert.doesNotMatch(await photoRow.innerText(),/Watch only/);
+    assert.match(await page.locator("#library article").filter({hasText:"Text deck"}).innerText(),/Pending sync/);
+    assert.equal(await page.locator("#library article").filter({hasText:"French <Basics>"}).locator("svg").count(),0);
+    await page.evaluate(()=>{lib.decks.splice(-2);renderLibrary();});
+    assert(!((await page.innerText("#library")).includes("Repple · French")));
+    const removeFrench=page.locator("#library article").filter({hasText:"French <Basics>"}).getByText("Delete");
+    await removeFrench.click();
+    assert.match(await page.innerText("#rpWarning"),/French <Basics>.*14 cards/);
+    await page.click("#rpKeep");
+    assert.equal(await page.evaluate(()=>window.sent),undefined);
+    await removeFrench.click();
+    await page.click("#rpDelete");
+    assert.deepEqual(await page.evaluate(()=>window.sent),{repple:{
+      action:"delete",deck:"b",path:"French <Basics>",count:14,confirm:true
+    }});
+    await page.click("#rpLoad");
+    assert.deepEqual(await page.evaluate(()=>window.sent),{repple:{action:"sync"}});
+    await page.evaluate(()=>{
+      rp.decks[0].role="follower";rp.decks[0].protectedReason="Only the deck owner can delete this deck.";
+      showRepple();renderLibrary();
+    });
+    const followed=page.locator("#library article").filter({hasText:"Spanish"});
+    assert.match(await followed.innerText(),/Following/);
+    assert.equal(await followed.getByText("Delete").count(),0);
+    await followed.getByText("Hide from watch").click();
+    assert.deepEqual(await page.evaluate(()=>window.sent),{repple:{action:"visibility",deck:"a",hide:true}});
+    await page.evaluate(()=>{rp.excluded=["a"];renderLibrary();});
+    await followed.getByText("Show on watch").click();
+    assert.deepEqual(await page.evaluate(()=>window.sent),{repple:{action:"visibility",deck:"a",hide:false}});
+    console.log("Unified deck list, sync consent, followed decks and scoped deletion passed");
   } finally {
     await browser.close();
   }

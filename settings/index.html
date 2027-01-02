@@ -1,57 +1,138 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Recall • Decks</title>
 <style>
-[hidden]{display:none!important}body{background:#101817;color:#f3faf6;font:16px/1.45 system-ui;margin:24px auto;padding:0 20px;max-width:500px}
-h1{font-size:32px;letter-spacing:-1px;margin:4px 0}strong{color:#8debc2;letter-spacing:2px}p,small{color:#bed0ca}
-input,button,textarea,select{display:block;font:inherit;width:100%;box-sizing:border-box;border:1px solid #516560;border-radius:10px;background:#1d2a27;color:inherit;padding:10px;margin:6px 0 14px}
-button{background:#8debc2;color:#101817;font-weight:700;border:none;padding:14px}button:disabled{opacity:.4}
-h2{margin:24px 0 6px}section label,article{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #41514a}
-section input[type=checkbox]{margin:0;width:22px;height:22px;accent-color:#8debc2}
-article{flex-wrap:wrap;overflow-wrap:anywhere}article small{flex-basis:100%}article button{color:#ffbc85;background:none;width:auto;margin:0;padding:6px}
-div{display:flex;gap:16px}div label{flex:1}input[type=checkbox]{display:inline;width:auto}
+:root{color-scheme:light dark;--page:#f5f6f8;--surface:#fff;--field:#f4f6f8;--line:#e4e5e8;--text:#191919;--muted:#626469;--primary:#181818;--inverse:#fff;--warn:#974010;--danger:#b22f30;--success:#176643;--track:#c6c8ce}
+@media(prefers-color-scheme:dark){
+ :root{--page:#0c0c0d;--surface:#151516;--field:#202124;--line:#303135;--text:#f5f5f6;--muted:#b3b4ba;--primary:#f6f6f6;--inverse:#111;--warn:#ffc08a;--danger:#ffa7a7;--success:#8bdbb5;--track:#53555b}
+}
+*{box-sizing:border-box}
+[hidden],p:empty,small:empty{display:none!important}
+body{background:var(--page);color:var(--text);font:16px/1.42 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;margin:auto;padding:18px 14px max(24px,env(safe-area-inset-bottom));max-width:560px;overflow-wrap:anywhere}
+h1,h2,h3,p,dl,dd{margin:0}
+h1{font-size:27px;letter-spacing:-1px;font-weight:650}
+h2{font-size:21px;line-height:1.2;letter-spacing:-.55px;font-weight:650;margin:0 0 15px}
+h3{font-size:16px;line-height:1.4}
+p,small,dd{color:var(--muted)}
+p{margin:8px 0 14px;font-size:15px}
+small{display:block;font-size:14px;line-height:1.42;margin:6px 0 12px}
+a{color:inherit;text-underline-offset:3px}
+.panel,#guide[open],#transfer{background:var(--surface);border:1px solid var(--line);border-radius:20px;margin:14px 0;padding:18px;box-shadow:0 1px 2px #00000005}
+.panel>:last-child,#rpAccount>:last-child,#rpSetup>:last-child,#practice>:last-child{margin-bottom:0}
+header.brand,summary,section label,article,#filter,.cardSample header,#modes,#columns,#paging,.heading{display:flex;align-items:center;gap:10px}
+header.brand{padding:0 5px;min-height:44px}
+.brand svg{color:var(--primary);flex:none}
+#guide{margin-top:-44px;position:relative}
+#guide[open]{margin-top:12px}
+#guide:not([open]) summary{width:max-content;margin-left:auto;border-radius:24px;background:var(--surface);border:1px solid var(--line);padding:0 14px;font-size:14px}
+summary{cursor:pointer;font-weight:550;list-style:none;min-height:44px;justify-content:space-between}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"";width:7px;height:7px;flex:none;border:solid var(--muted);border-width:0 1.6px 1.6px 0;transform:rotate(45deg);margin:0 4px 4px 2px}
+details[open]>summary:after{transform:rotate(225deg);margin-bottom:-3px}
+#guide dt{font-weight:600;margin-top:12px}
+#guide dd{margin-top:3px;font-size:15px}
+#guide b{color:var(--text)}
+.heading{justify-content:space-between;margin-bottom:12px;flex-wrap:wrap}
+.heading h2{margin:0}
+#rpBadge{border-radius:20px;color:var(--success);font-weight:600;font-size:13px;background:var(--field);padding:5px 10px}
+#rpBadge:before{content:"";display:inline-block;width:7px;height:7px;margin-right:6px;background:currentColor;border-radius:50%}
+input,button,select,textarea{display:block;width:100%;min-width:0;max-width:100%;font:inherit;color:inherit;padding:12px 14px;background:var(--field);border:1px solid var(--line);border-radius:12px;margin:6px 0 12px;min-height:44px}
+button{background:var(--primary);color:var(--inverse);border:0;font-weight:600;cursor:pointer;min-height:48px;border-radius:30px;margin:14px 0 0;padding:12px}
+button:disabled,input:disabled{opacity:.48;cursor:default}
+button:active:not(:disabled){opacity:.72}
+:focus-visible{outline:3px solid #5889de;outline-offset:2px}
+label{font-size:15px;font-weight:550;display:block}
+input,select,textarea{font-size:16px;font-weight:400}
+input::placeholder,textarea::placeholder{color:var(--muted)}
+section label,article,#filter,.cardSample header{justify-content:space-between}
+section label{padding:12px 0;font-size:16px;font-weight:450}
+section input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:none;width:44px;min-height:27px;height:27px;margin:0;padding:3px;border:0;background:var(--track);border-radius:18px;cursor:pointer}
+section input[type=checkbox]:before{content:"";display:block;width:21px;height:21px;border-radius:100%;background:#fff;box-shadow:0 1px 3px #0003}
+section input[type=checkbox]:checked{background:var(--primary)}
+section input[type=checkbox]:checked:before{transform:translateX(17px);background:var(--inverse)}
+#header{display:inline-block;width:18px;min-height:18px;height:18px;vertical-align:middle;accent-color:var(--primary);margin:0 5px 0 0}
+#practice select,#practice input[type=time]{width:auto;margin:0;max-width:54%;padding:8px 10px}
+#practice label:first-child{padding-top:0}
+#practice small,#rpAccount section+small{margin-top:-4px}
+#practice small,#rpAccount details,#starters,#backups,article{border-bottom:1px solid var(--line)}
+#practice small{padding-bottom:14px}
+#backups,#rpAccount details{border:0}
+#rpAccount details{margin-top:8px}
+#rpAccount details summary{color:var(--muted);font-size:14px}
+#rpCancel,#rpRetry,#rpDisconnect,#cancelTransfer,#paging button,#affected{background:var(--field);color:var(--text);margin-top:8px}
+#rpDelete,#rpDisconnect,#cancelTransfer{background:var(--field);color:var(--danger)}
+#rpStatus:not(:empty),#connection:not(:empty),#features:not(:empty){padding:12px;border-radius:12px;background:var(--field);font-size:14px}
+#connection:not(:empty),#rpHint{color:var(--warn)}
+#space{font-size:14px;margin:0 0 4px}
+#rpAccount{padding-bottom:16px}
+#rpAccount small:last-child{margin-bottom:0}
+#deckStatus:not(:empty){margin:0 0 12px}
+article{padding:9px 0;flex-wrap:wrap;gap:5px}
+article span{flex:1;min-width:0}
+article small{flex-basis:100%;margin:0}
+article button,.cardSample button,#restore,#changeFields{background:none;color:var(--text);width:auto;padding:6px 3px;margin:0;min-height:44px;font-size:14px}
+#library article:not(.added,.removed) button,.cardSample button{color:var(--danger)}
+article.removed span{text-decoration:line-through;color:var(--danger)}
+article.added span,#availableDecks button,.cardSample.ignored button,#restore{color:var(--success)}
+#columns label,#paging button,#modes button{flex:1;min-width:0}
+#modes{background:var(--field);border-radius:30px;padding:4px;gap:4px;margin:12px 0 16px}
+#modes button{font-size:15px;min-height:40px;padding:8px 4px;margin:0}
+#modes button[aria-pressed=false]{color:var(--muted);background:transparent}
+#file{font-size:14px;margin-bottom:0;padding:10px;overflow:hidden}
+#file::file-selector-button{font:inherit;font-weight:550;color:var(--text);background:var(--surface);border:1px solid var(--line);padding:9px 12px;border-radius:22px;margin-right:10px}
+#groupLabel{display:block}
 #preview{list-style:none;padding:0;margin:8px 0}
-.cardSample{background:#1d2a27;border:1px solid #344640;border-radius:10px;overflow-wrap:anywhere;margin:10px 0;padding:12px}
-.cardSample header{color:#bed0ca;font-size:13px;margin-bottom:10px}
-.cardSample dl,.cardSample dd{margin:0}
-.cardSample dt{font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#bed0ca;font-weight:700;margin-bottom:3px}
-.cardSample dt:nth-of-type(2){margin-top:10px;padding-top:10px;border-top:1px solid #41514a;color:#8debc2}
-.cardSample dd{color:#f3faf6;white-space:pre-wrap}
-.cardSample em{color:#bed0ca}
-#examples h3{font-size:16px;line-height:1.35;color:#ffbc85;margin:0}
-#examples .issue{margin-top:16px}
-#examples .issue+.issue{border-top:1px solid #805e42;padding-top:18px;margin-top:20px}
-#examples .issue p{font-size:14px;color:#bed0ca;margin:4px 0 12px}
-#examples .issue:last-child .cardSample:last-child{margin-bottom:0}
-#modes{gap:4px;background:#1d2a27;border-radius:12px;padding:4px;margin:12px 0}
-#modes button{margin:0;padding:10px 4px}
-#modes button[aria-pressed=false]{color:#bed0ca;background:transparent}
-article span{flex:1;min-width:0}article.removed span{text-decoration:line-through;color:#ffbc85}
-article.added span{color:#8debc2}article button{min-height:44px}
-#commit{position:sticky;bottom:0;background:#101817;padding:8px 0 max(8px,env(safe-area-inset-bottom));border-top:1px solid #41514a}
-#commit button{margin-bottom:0}#loading{overflow-wrap:anywhere}
-#practice select,#practice input[type=time]{width:auto;margin:0}
-#practice small{display:block;margin:8px 0}
-#unicode,.glyphNote{color:#ffbc85;overflow-wrap:anywhere}
-#unicode button{margin:6px 0 0;padding:10px}
-#unicode,#skipped{border:1px solid #805e42;border-radius:12px;padding:12px;margin:12px 0;overflow-wrap:anywhere}
-#skipped summary{color:#ffbc85;font-weight:700;cursor:pointer}
-
-#changeFields{background:none;color:#8debc2;text-align:left;padding:6px 0;margin:8px 0}
-#preview img{vertical-align:middle;max-width:45%;height:auto;border-radius:4px}
-#filter,.cardSample header{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.cardSample button,#restore{font-size:14px;color:#ffbc85;background:none;width:auto;margin:0;padding:8px 2px}
-.cardSample.ignored{border-style:dashed;background:#131c1a}
+.cardSample{background:var(--field);border:1px solid var(--line);border-radius:14px;margin:10px 0;padding:13px}
+.cardSample header{color:var(--muted);font-size:13px;margin-bottom:8px}
+.cardSample dt{font-size:12px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);font-weight:650;margin-bottom:3px}
+.cardSample dt:nth-of-type(2){margin-top:12px;padding-top:12px;border-top:1px solid var(--line);color:var(--success)}
+.cardSample dd{color:var(--text);white-space:pre-wrap}
+.cardSample em{color:var(--muted)}
+.cardSample.ignored{border-style:dashed;background:transparent}
 .cardSample.ignored dl{opacity:.6}
-.cardSample.ignored button,#restore{color:#8debc2}
-#paging button{background:#243631;color:#8debc2;padding:10px}
-#guide{border:1px solid #41514a;background:#17221f;border-radius:12px;padding:12px 14px}
-#guide summary{font-size:18px;font-weight:700;color:#8debc2;cursor:pointer}
-#guide dl{margin:10px 0 0;font-size:15px}
-#guide dt{font-weight:700;margin-top:10px}
-#guide dd{margin:2px 0;color:#bed0ca}
-#guide b{color:#f3faf6}
+#preview img{vertical-align:middle;max-width:45%;height:auto;border-radius:6px}
+#unicode,.glyphNote,#skipped summary,#examples h3{color:var(--warn)}
+#unicode,#skipped{border:1px solid var(--warn);border-radius:14px;padding:12px;margin:12px 0}
+#examples .issue{margin-top:16px}
+#examples .issue+.issue{border-top:1px solid var(--line);padding-top:16px}
+#examples .issue p{font-size:14px}
+#commit{position:sticky;z-index:2;bottom:0;background:var(--surface);padding:10px 16px max(12px,env(safe-area-inset-bottom));border-top:1px solid var(--line);margin:0 -14px;box-shadow:0 -4px 20px #0001}
+#commit small{margin:0 0 9px}
+#commit button{margin:0}
+@media(max-width:360px){body{padding-inline:10px}.panel{padding:14px}#commit{margin-inline:-10px}h1{font-size:24px}}
+
+#library .watchOnly{vertical-align:-4px;margin-right:5px;color:var(--muted)}
+#library article small{margin:3px 0 0}
+#library article span{min-width:0;overflow-wrap:anywhere}
+#library article button.visibility{color:var(--success);max-width:110px;line-height:1.3}
+#rpManage,#rpUpgrade{background:var(--field);color:var(--text)}
+#rpTools{border-block:1px solid var(--line);margin-bottom:14px}
+#reppleAccount label{display:block;padding:8px 0 0}
+#rpAuth{font-weight:550;color:var(--success)}
+#rpKeep{background:var(--field);color:var(--text)}
+#rpStatsResult{white-space:pre-line;line-height:1.7}
 </style>
-<h1>Recall</h1>
+<header class=brand><svg width="31" height="31" viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"><path d="M4 21V7a3 3 0 0 1 3-3h15"/><rect x="9" y="9" width="20" height="19" rx="4"/><path d="m15 18 3 3 5-6"/></svg><h1>Recall</h1></header>
+<details id=guide>
+<summary>Quick guide</summary>
+<dl>
+<dt>Choose a deck</dt>
+<dd>Browse with Up and Down. Press Select (middle) to start. Back returns to your decks.</dd>
+<dt>Touchscreen shortcuts</dt>
+<dd>Swipe up or down to browse decks and tap to open one. Tap a question to flip it. Drag to scroll or tap the arrows. On a long answer, tap the text or footer to show the thumbs. Tap a thumb to rate or tap the answer again to return to the question. Swipe right to return to Decks.</dd>
+<dt>Undo a rating</dt>
+<dd>Hold Select and choose <b>Undo last rating</b>. On the session summary, press Down to undo. Good and Again show the next review intervals when available.</dd>
+<dt>Reveal the answer</dt>
+<dd>Tap Select. On short questions, Up and Down also flip the card.</dd>
+<dt>Arrows mean scroll</dt>
+<dd>Tap Up or Down to read. Tap <b>Select</b> on a long question to reveal the answer, or on a long answer to show the thumbs.</dd>
+<dt>Thumbs mean rate</dt>
+<dd>Tap <b id=guidePass>Up</b> to pass or <b>Down</b> to try again. Tap <b id=guideReturn>Select</b> to revisit the question without grading.</dd>
+<dt>Card menu</dt>
+<dd>Hold Select. Choose <b>Rate</b> to grade without revealing the answer. Skip lasts until you leave the deck. Hidden cards stay hidden until you restore them.</dd>
+<dt>Import a deck</dt>
+<dd>Choose a file or paste text under <b>Import a deck</b>. With Repple sync enabled, text decks and ratings sync automatically. Keep Recall open on your watch.</dd>
+</dl>
+</details>
 <p id=connection role=status></p>
 <section id=transfer hidden class=cardSample>
 <b id=transferTitle></b>
@@ -62,33 +143,19 @@ article.added span{color:#8debc2}article button{min-height:44px}
 <p>This stops retries and discards all unsent changes. Changes already saved on the watch will stay there.</p>
 <button id=cancelTransfer>Discard pending changes</button></details>
 </section>
-<details id=guide open>
-<summary>Quick guide</summary>
-<dl>
-<dt>Choose a deck</dt>
-<dd>Browse with Up and Down. Press Select (middle) to start. Back returns to your decks.</dd>
-<dt>Reveal the answer</dt>
-<dd>Tap Select. On short questions, Up and Down also flip the card.</dd>
-<dt>Arrows mean scroll</dt>
-<dd>Tap Up or Down to read. Tap <b>Select</b> on a long question to reveal the answer, or on a long answer to show the thumbs.</dd>
-<dt>Thumbs mean rate</dt>
-<dd>Tap <b id=guidePass>Up</b> to pass or <b>Down</b> to try again. Tap <b id=guideReturn>Select</b> to revisit the question without grading.</dd>
-<dt>Card menu</dt>
-<dd>Hold Select. Choose <b>Rate</b> to grade without revealing the answer. Skip lasts until you leave the deck. Hidden cards stay hidden until you restore them.</dd>
-<dt>Import a deck</dt>
-<dd>Choose a file or paste text below. Review the cards, add the deck to the list and tap <b>Save changes</b> with Recall open on your watch.</dd>
-</dl>
-</details>
-<h2>Practice</h2>
-<section id=practice>
-<label>Session size<select id=session><option value=0>5 cards</option><option value=1>10 cards</option><option value=2>20 cards</option><option value=3>Unlimited</option></select></label>
-<small>Limits how many unseen cards you study per session. Due reviews always come first and don’t count toward the limit.</small>
-<label>Swap Up and Select when rating<input type=checkbox id=swapRating></label>
-<small id=ratingHint aria-live=polite></small>
-<label>Daily reminder<input type=checkbox id=reminder></label>
-<label id=when hidden>Watch time<input type=time id=clock step=60 required></label>
-</section>
-<h2>Decks</h2>
+<div class=panel>
+<div class=heading><h2>Decks</h2><span id=rpBadge hidden>Repple</span></div>
+<div id=rpAccount hidden>
+<p id=rpStatus role=status></p>
+<button id=rpLoad>Sync now</button>
+<button id=rpRetry>Retry sync</button>
+<section id=rpConfirm hidden><p id=rpConsent></p>
+<small>Repple schedules reviews. Your watch gets up to 100 due cards per deck. Due cards replace full watch copies. Restore your original decks and past progress from Phone backups after disconnecting. Media decks, Flags and the guide stay on the watch.</small>
+<button id=rpApprove>Enable sync for all decks</button>
+<button id=rpCancel>Cancel</button></section>
+<small id=rpHint></small>
+</div>
+<p id=deckStatus role=status></p>
 <p id=space></p><section id=library></section>
 <details id=starters hidden><summary>Add starter decks</summary>
 <small>Restored decks start with a fresh review history.</small>
@@ -97,8 +164,23 @@ article.added span{color:#8debc2}article button{min-height:44px}
 <p id=backupStatus></p>
 <small>Keep Recall open and connected to back up decks, media, hidden cards and review progress automatically. Reopen Settings to refresh. Removing a deck here also deletes its backup. Clearing Pebble app data can erase phone copies.</small>
 <section id=recovery></section></details>
+</div>
+<div class=panel>
+<h2>Practice</h2>
+<p role=status id=practiceStatus></p><section id=practice>
+<label>Session size<select id=session><option value=0>5 cards</option><option value=1>10 cards</option><option value=2>20 cards</option><option value=3>Unlimited</option></select></label>
+<small>Limits how many unseen cards you study per session. Due reviews always come first and don’t count toward the limit.</small>
+<label>Swap Up and Select when rating<input type=checkbox id=swapRating></label>
+<small id=ratingHint aria-live=polite></small>
+<label>Daily reminder<input type=checkbox id=reminder></label>
+<label id=when hidden>Watch time<input type=time id=clock step=60 required></label>
+</section>
+</div>
+<div class=panel>
 <h2>Import a deck</h2>
-<p id=importNotice hidden>Imports are paused until the watch responds. <a href="#transfer" style="color:#8debc2">Check transfer status</a></p>
+<div id=localImport>
+<small id=importHint></small>
+<p id=importNotice hidden>Imports are paused until the watch responds. <a href="#transfer">Check transfer status</a></p>
 <div id=importControls style="display:block">
 <div id=modes role=group aria-label="Import method">
 <button id=fileMode aria-pressed=true>Choose file</button><button id=pasteMode aria-pressed=false>Paste text</button></div>
@@ -133,9 +215,39 @@ article.added span{color:#8debc2}article button{min-height:44px}
 <div id=paging hidden><button id=prev>Previous</button><button id=next>Next</button></div>
 <small>On long answers, tap Select to rate. Follow the thumbs to grade.</small>
 <p id=cost></p><button id=send disabled>Add to list</button></main></div>
+</div>
+</div>
+<section class=panel id=reppleAccount>
+<h2>Repple account</h2>
+<p id=rpAuth hidden></p>
+<details id=rpTools hidden><summary>Study stats</summary>
+<p id=rpStatsResult role=status></p></details>
+<button id=rpManage hidden>Manage follows in Repple</button>
+<small id=rpFollowHelp hidden>Hiding a deck only affects this watch. To unfollow a shared deck, open repple.sh.</small>
+<div id=rpSetup>
+<p>Connect your account to sync decks and ratings. You’ll review what gets uploaded first.</p>
+<button id=rpSignIn hidden>Sign in with Repple</button>
+<details id=rpManual><summary>Use an API key</summary>
+<label>Repple API key<input id=rpKey type=password autocomplete=off autocapitalize=none spellcheck=false placeholder="pk_…"></label>
+<small>Create a key at repple.sh/settings. It grants full account access and stays in the Pebble app on this phone.</small>
+<button id=rpConnect>Connect Repple</button></details></div>
+<div id=rpDisconnectPanel hidden>
+<details id=rpSettings><summary>Manage connection</summary>
+<button id=rpUpgrade hidden>Switch to Repple sign-in</button><p id=rpLoginResult role=status></p>
+<p>Disconnect to stop syncing. Due cards are cleared from the watch. Repple keeps your decks. Restore original imports under Phone backups.</p>
+<button id=rpDisconnect>Disconnect Repple</button></details></div>
+<section id=rpReturn hidden>
+<small>Approve Recall in your browser. Copy the sign-in code and paste it here within 10 minutes. If you land on your decks after signing in, open the sign-in link again.</small>
+<label id=rpLinkBox hidden>Copy this link into your browser<input id=rpLink readonly></label>
+<label>Sign-in code<input type=password autocomplete=off autocapitalize=none spellcheck=false id=rpCode></label>
+<button id=rpFinish>Finish sign-in</button>
+</section>
+<p id=rpFeedback role=status></p>
+<p id=rpSetupStatus role=status></p></section>
 <footer id=commit hidden><small id=summary role=status></small><button id=save>Save changes</button></footer>
 <script type="text/plain" id="workerSource">/*WORKER*/</script>
 <script>
+/*ACCOUNT*/
 /*PARSER*/
 /*IMAGES*/
 /*AUDIO*/
@@ -152,21 +264,32 @@ el('changeFields').onclick=function(){
   el('changeFields').textContent=showFields?'Hide fields':'Change fields';
   el('columns').hidden=!showFields;
 };
-function closeWith(data){document.location='pebblejs://close#'+encodeURIComponent(JSON.stringify(data))}
-el('connection').textContent=state.error||(!state.busy&&state.stale?'Couldn’t refresh decks. Keep Recall open on the watch, then reopen Settings.':'');
+var live=typeof Pebble!=='undefined'&&typeof Pebble.sendMessage==='function';
+var lastOpen=0,pollTimer,serial=0,submitted=false,savePracticeTimer,practicePending=false;
+function closeWith(data){
+  if(live)return exchange({type:'apply',data:data});
+  document.location='pebblejs://close#'+encodeURIComponent(JSON.stringify(data))}
+function transferStatus(){
+el('transfer').hidden=el('importNotice').hidden=!state.busy;
+el('importControls').hidden=!!state.busy;
+el('connection').textContent=state.stale&&!state.busy
+  ? (state.refreshFailed?'Couldn’t refresh decks. Keep Recall open on your watch.':'')
+  : state.error||'';
 if(state.busy){
   var transfer=state.transfer||{};
   el('transfer').hidden=el('importNotice').hidden=false;
   el('importControls').hidden=true;
   el('transferTitle').textContent=(transfer.stalled?'Transfer stalled':'Transfer in progress')+(transfer.name?' · '+transfer.name:'');
-  var progress=transfer.count?(transfer.index>=20000?'Sending media. ':transfer.index+' of '+transfer.count+' cards confirmed. '):'';
+  var progress=transfer.count?(transfer.index>=20000?'Sending media · '+storageSize(transfer.index-20000)+' of '+storageSize(transfer.mediaSize)+'. ' :transfer.index+' of '+transfer.count+' cards confirmed. '):'';
   el('transferInfo').textContent=progress+(transfer.queued?transfer.queued+' more changes queued. ':'')+
-    (transfer.stalled?'Open Recall on your watch, then retry.':'Keep Recall open on your watch. Check status to refresh this page before making changes.');
+    (transfer.stalled?'Open Recall on your watch, then retry.':'Keep Recall open on your watch.');
   el('retryTransfer').hidden=el('cancelOptions').hidden=!transfer.stalled;
   ['refresh','retry','cancel'].forEach(function(action){
     el(action+'Transfer').onclick=function(){closeWith({transferControl:action,token:transfer.token});};
   });
 }
+}
+transferStatus();
 function storageSize(n){
   if(n===0)return '0 KB';
   var mb=n>=1048576, value=n/(mb?1048576:1024);
@@ -178,12 +301,15 @@ function remaining(){
   return lib.free+removed.reduce(function(n,d){return n+(d.size||0)},0)-added.reduce(function(n,d){return n+d.size},0);
 }
 var connected=lib&&!state.stale&&!state.busy&&typeof lib.session==='number'&&typeof lib.reminder==='number';
+function setPractice(){
 el('session').value=String(connected?lib.session:1);
 el('swapRating').checked=!!(lib&&lib.swapRating);
 el('reminder').checked=connected&&lib.reminder>=0;
 var start=el('reminder').checked?lib.reminder:540;
 el('clock').value=('0'+Math.floor(start/60)).slice(-2)+':'+('0'+start%60).slice(-2);
 el('when').hidden=!el('reminder').checked;
+}
+setPractice();
 function practiceChange(){
   if(!connected)return null;
   var parts=el('clock').value.split(':');
@@ -195,7 +321,17 @@ function practiceChange(){
 }
 ['session','reminder','clock','swapRating'].forEach(function(id){
   el(id).disabled=!connected;
-  el(id).onchange=function(){el('when').hidden=!el('reminder').checked;renderLibrary();};
+  el(id).onchange=function(){el('when').hidden=!el('reminder').checked;renderLibrary();
+    if(live){
+      clearTimeout(savePracticeTimer);
+      savePracticeTimer=setTimeout(function(){
+        var change=practiceChange();
+        if(change&&isFinite(change.reminder)&&!practicePending){
+          practicePending=true;
+          closeWith({changes:[change]});
+        }
+      },350);
+    }};
 });
 function renderBackups(){
   var b=state.backup;
@@ -203,8 +339,10 @@ function renderBackups(){
   el("backups").hidden=false;
   el("backupStatus").textContent=b.error||b.saved+" of "+lib.decks.length+" decks backed up on this phone."+(b.unsupported?" Older decks need to be reimported.":"");
   var list=el("recovery");list.textContent="";
-  if(b.list.length)el("backups").open=true;
+  if(b.list.length&&!rp.unified)el("backups").open=true;
+  if(rp.unified&&b.list.length)el("backupStatus").textContent+=" Disconnect Repple to restore original decks and their previous progress.";
   b.list.forEach(function(d){
+    if(rp.unified&&!lib.decks.some(function(x){return x.token===d.token;}))return;
     var row=document.createElement("article"),label=document.createElement("span"),button=document.createElement("button");
     var exists=lib.decks.some(function(x){return x.token===d.token;});
     var conflict=!exists&&lib.decks.some(function(x){return x.name===d.name;});
@@ -216,22 +354,129 @@ function renderBackups(){
     row.appendChild(label);row.appendChild(button);list.appendChild(row);
   });
 }
+var rp=state.repple||{}, deleting=null;
+var updateAccount=setupAccount();
+el('rpManage').onclick=function(){Pebble.openUrl('https://repple.sh/');};
+function showRepple(){
+  updateAccount();
+  el('rpSetup').hidden=!!rp.connected;
+  el('rpDisconnectPanel').hidden=!rp.connected;
+  el('rpAccount').hidden=el('rpBadge').hidden=!rp.connected;
+  el('rpBadge').textContent=rp.unified?'Repple sync':'Repple connected';
+  el('rpAuth').hidden=!rp.connected;
+  el('rpAuth').textContent=rp.oauth?'Connected with OAuth':'Connected with an API key';
+  el('rpManage').hidden=!rp.connected||!live||typeof Pebble.openUrl!=='function'||!(rp.decks||[]).some(function(d){return d.role==='follower';});
+  el('rpFollowHelp').hidden=!rp.connected||!(rp.decks||[]).some(function(d){return d.role==='follower';});
+  el('importHint').textContent=rp.unified?'Text decks sync to Repple when saved. Decks with images or audio stay on the watch.':'Import a file or paste cards to study on your watch.';
+  el('rpSetupStatus').textContent=rp.connected?'':rp.busy?'Connecting…':rp.message||'';
+  el('rpStatus').textContent=[rp.busy||rp.unified||rp.message&&rp.message!=='Connected to Repple.'?rp.message:'Enable sync to study all your decks together.',rp.sync||(rp.waiting?'Sending ratings. Keep Recall open.':'')].filter(Boolean).join(' ');
+  el('rpLoad').textContent=rp.unified?'Sync now':'Review and enable sync';
+  el('rpRetry').hidden=!rp.waiting&&!rp.sync;
+  if(!rp.connected||rp.unified)el('rpConfirm').hidden=true;
+  el('rpLoad').hidden=!el('rpConfirm').hidden;
+}
+showRepple();
+['connect','disconnect','retry'].forEach(function(action){
+  var button=el('rp'+action[0].toUpperCase()+action.slice(1));
+  button.onclick=function(){
+    if(button.disabled)return;
+    var request={action:action};
+    if(action==='connect'){
+      request.key=el('rpKey').value.trim();
+      if(!/^pk_\S+$/.test(request.key)){el('rpSetupStatus').textContent='Enter an API key starting with pk_.';return;}
+      el('rpKey').value='';
+      el('rpSetupStatus').textContent='Connecting…';
+    }
+    button.disabled=true;
+    closeWith({repple:request});
+  };
+});
+el('rpLoad').onclick=function(){
+  if(this.disabled)return;
+  if(rp.unified){this.disabled=true;return closeWith({repple:{action:'sync'}});}
+  this.hidden=true;
+  el('rpConfirm').hidden=false;
+  renderLibrary();
+};
+el('rpCancel').onclick=function(){el('rpConfirm').hidden=true;el('rpLoad').hidden=false;};
+el('rpApprove').onclick=function(){
+  if(this.disabled||el('rpConfirm').hidden)return;
+  el('rpCancel').onclick();
+  closeWith({repple:{action:'sync',confirm:true}});
+};
+function remoteRow(list,d){
+  var binding=(rp.bindings||[]).find(function(b){return b.deck===d.id&&lib.decks.some(function(x){return x.token===b.token;});});
+  var row=document.createElement('article'), label=document.createElement('span'),button=document.createElement('button');
+  var title=d.path||d.name;
+  label.textContent=title;
+  var meta=document.createElement('small');
+  meta.textContent=(typeof d.count==='number'?d.count+' cards · ':'')+(typeof d.due==='number'?d.due+' due in Repple · ':'')+(binding?binding.remaining+' on watch':rp.unified?'No cards on watch':'In Repple');
+  label.appendChild(meta);
+  var hidden=(rp.excluded||[]).includes(d.id);
+  var shared=d.role==='follower'||!d.role&&d.protectedReason==='Only the deck owner can delete this deck.';
+  if(shared)meta.textContent='Following · '+meta.textContent;
+  if(hidden)meta.textContent=(shared?'Following · ':'')+(binding?'Removal pending':'Hidden on watch');
+  if(d.protectedReason||shared||hidden){
+    if(!shared&&!hidden)meta.textContent+=' · '+d.protectedReason;
+    button.className='visibility';
+    button.textContent=hidden?'Show on watch':'Hide from watch';
+    button.disabled=!connected||!!rp.busy||!!rp.waiting||!!(added.length||removed.length);
+    button.onclick=function(){
+      if(this.disabled)return;
+      this.disabled=true;
+      closeWith({repple:{action:'visibility',deck:d.id,hide:!hidden}});
+    };
+    row.appendChild(label);row.appendChild(button);list.appendChild(row);
+    return;
+  }
+  button.textContent='Delete';
+  button.disabled=!connected||!!rp.busy||!!rp.waiting||!!(added.length||removed.length);
+  button.onclick=function(){deleting=d.id;renderLibrary();};
+  row.appendChild(label);row.appendChild(button);list.appendChild(row);
+  if(deleting!==d.id)return;
+  var box=document.createElement('section'), warning=document.createElement('p'), cancel=document.createElement('button');
+  warning.id='rpWarning';
+  warning.textContent=d.protectedReason||(!d.path?'Sync to refresh this deck first.':'Permanently delete “'+title+'” and '+(typeof d.count==='number'?d.count+' cards':'all its cards')+' from Repple and remove linked watch copies and their backups? This cannot be undone.');
+  box.appendChild(warning);
+  if(!d.protectedReason&&d.path){
+    var confirm=document.createElement('button');
+    confirm.id='rpDelete';confirm.textContent='Delete permanently';confirm.disabled=button.disabled;
+    confirm.onclick=function(){
+      if(this.disabled)return;
+      this.disabled=true;deleting=null;
+      closeWith({repple:{action:'delete',deck:d.id,path:d.path,count:d.count,confirm:true}});
+    };
+    box.appendChild(confirm);
+  }
+  cancel.textContent='Cancel';cancel.id='rpKeep';cancel.onclick=function(){deleting=null;renderLibrary();};
+  box.appendChild(cancel);list.appendChild(box);
+}
 function renderLibrary(){
   renderBackups();
   var swapped=el('swapRating').checked, pass=swapped?'Select':'Up', revisit=swapped?'Up':'Select';
   el('guidePass').textContent=pass;
   el('guideReturn').textContent=revisit;
   el('ratingHint').textContent=pass+' passes. '+revisit+' returns to the question. Down retries. Hold Select for the menu.';
-  if(!lib){el('space').textContent='Open Recall on your watch and reopen settings to load your decks.';return}
+  if(!lib){el('rpConnect').disabled=el('rpLoad').disabled=true;el('space').textContent=state.refreshFailed?'':'Loading decks…';return}
   var list=el('library');list.textContent='';
   el('space').textContent=(lib.decks.length-removed.length+added.length)+' of '+lib.slots+' decks · '+storageSize(remaining())+' free'+(removed.length+added.length?' after saving':'');
+  if(rp.connected)(rp.decks||[]).forEach(function(d){remoteRow(list,d);});
   lib.decks.concat(added).forEach(function(deck){
+    if(rp.connected&&(rp.bindings||[]).some(function(b){return b.token===deck.token&&(rp.decks||[]).some(function(d){return d.id===b.deck;});}))return;
     var row=document.createElement('article'), label=document.createElement('span'),button=document.createElement('button');
     var fresh=added.indexOf(deck)>=0,marked=removed.indexOf(deck)>=0;
     row.className=fresh?'added':marked?'removed':'';
-    label.textContent=(fresh?'Adding · ':'')+deck.name+' · '+(deck.cards?deck.cards.length:deck.count)+' cards'+(deck.size?' · '+storageSize(deck.size):'');
+    label.textContent=(fresh?'Adding · ':'')+deck.name;
+    var meta=document.createElement('small');
+    meta.textContent=(deck.cards?deck.cards.length:deck.count)+' cards'+(deck.size?' · '+storageSize(deck.size):'');
+    if(rp.unified){
+      if(deck.token===2147483642||deck.token===2147483643||deck.mediaSize||deck.media){
+        label.insertAdjacentHTML('afterbegin','<svg class="watchOnly" role="img" aria-label="Watch only" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><title>Watch only</title><rect x="5" y="5" width="14" height="14" rx="5"/><path d="M8 5.5 9 1.5h6l1 4M8 18.5l1 4h6l1-4M12 9v3l2 1"/></svg>');
+      }else meta.textContent+=' · Pending sync';
+    }
+    if(rp.unified)label.appendChild(meta);else label.textContent+=" · "+meta.textContent;
     button.textContent=fresh?'Discard':marked?'Undo':'Remove';
-    button.disabled=state.busy||state.stale;
+    button.disabled=state.busy||state.stale||(deck.token<0&&rp.waiting);
     button.onclick=function(){
       if(fresh)added.splice(added.indexOf(deck),1);
       else if(marked)removed.splice(removed.indexOf(deck),1);
@@ -243,6 +488,7 @@ function renderLibrary(){
   var available=el('availableDecks');
   available.textContent='';
   starters.forEach(function(d){
+    if(rp.unified&&(rp.decks||[]).some(function(x){return x.name===d.name;}))return;
     if(lib.decks.concat(added).some(function(x){
       return x.token===d.token||x.name.toLowerCase()===d.name.toLowerCase();
     }))return;
@@ -256,19 +502,75 @@ function renderLibrary(){
     row.appendChild(label);row.appendChild(add);available.appendChild(row);
   });
   el('starters').hidden=!available.children.length;
-  var practice=practiceChange();
+  var practice=live?null:practiceChange();
   el('commit').hidden=!removed.length&&!added.length&&!practice;
-  el('save').disabled=!!practice&&!isFinite(practice.reminder);
+  var dirty=!el('commit').hidden;
+  el('rpHint').textContent=dirty?'Save or discard your other changes first.':rp.busy?'Sync in progress…':'';
+  el('rpUpgrade').disabled=el('rpSignIn').disabled=el('rpConnect').disabled=el('rpRetry').disabled=dirty||!connected||!!rp.busy;
+  el('rpDisconnect').disabled=el('rpApprove').disabled=el('rpLoad').disabled=el('rpConnect').disabled||!!rp.waiting;
+  var names=lib.decks.filter(function(d){return d.token>0&&d.token!==2147483642&&d.token!==2147483643&&!d.media;}).map(function(d){return d.name;});
+  el('rpConsent').textContent='Upload current and future text decks, including hidden cards, to Repple and sync your ratings automatically?'+(names.length?' Current decks include '+names.join(', ')+'.':'');
+  el('save').disabled=state.busy||state.stale||!!rp.busy||!!practice&&!isFinite(practice.reminder);
   var changes=[];
   if(practice)changes.push("Update practice settings");
-  if(added.length)changes.push('Add '+added.length+' deck'+(added.length===1?'':'s'));
-  if(removed.length)changes.push('Delete '+removed.length+' deck'+(removed.length===1?'':'s')+' and review history, including phone backups');
+  if(added.length)changes.push((rp.unified&&added.every(function(d){return !d.mediaSize&&d.token!==2147483642&&d.token!==2147483643;})?"Save and sync ":"Add ")+added.length+' deck'+(added.length===1?'':'s'));
+  if(removed.length)changes.push('Delete '+removed.length+' deck'+(removed.length===1?'':'s')+' and review history, including phone backups'+(rp.connected?'. Repple keeps its copies':''));
   el('summary').textContent=changes.join(' · ')+'. Keep Recall open on your watch.';
 }
 renderLibrary();
+if(live){
+  el('refreshTransfer').hidden=true;
+  Pebble.addEventListener('ready',function(e){if(e.target==='pkjs')exchange({type:'open'});});
+}
+function exchange(message){
+  clearTimeout(pollTimer);
+  if(message.type==='open')lastOpen=Date.now();
+  var id=++serial,data=message.data;
+  if(data&&data.repple)el('rpStatus').textContent='Working…';
+  if(data&&data.changes)el(practicePending?'practiceStatus':'deckStatus').textContent='Saving…';
+  function schedule(){
+    pollTimer=setTimeout(function(){exchange({refresh:true,type:state.refreshFailed&&!state.busy&&Date.now()-lastOpen>6500?'open':'status'});},state.busy||rp.busy?500:state.stale?400:2000);
+  }
+  function failed(reason){
+    if(id!==serial)return;
+    el('connection').textContent=reason;
+    if(practicePending)el('practiceStatus').textContent=reason;
+    practicePending=false;
+    renderLibrary();schedule();
+  }
+  Pebble.sendMessage('pkjs',message).then(function(next){
+    if(id!==serial)return;
+    if(!next||next.rejected)return failed(next&&next.rejected||'No response from Recall.');
+    var changed=JSON.stringify(next)!==JSON.stringify(state);
+    if(!data&&!changed){transferStatus();schedule();return;}
+    var old=lib, oldRp=rp,wasConnected=connected;
+    state=next;lib=state.library;rp=state.repple||{};
+    connected=lib&&!state.busy&&!state.stale&&typeof lib.session==='number';
+    if(data&&data.changes&&!practicePending&&state.busy){
+      added=[];removed=[];submitted=true;
+    }
+    if(lib&&old)removed=removed.map(function(d){return lib.decks.find(function(x){return x.token===d.token;});}).filter(Boolean);
+    transferStatus();
+    showRepple();
+    if(!oldRp.connected&&rp.connected){el('rpAccount').scrollIntoView({block:'center'});}
+    if(data&&data.changes&&!state.busy&&state.error)el('deckStatus').textContent=state.error;
+    if(connected){
+      if(practicePending){
+        el('practiceStatus').textContent=state.error||'Saved on watch';
+        practicePending=false;
+      }
+      if(submitted){el('deckStatus').textContent=state.error||'Saved on watch';submitted=false;}
+      if(!wasConnected||!old||old.session!==lib.session||old.swapRating!==lib.swapRating||old.reminder!==lib.reminder||state.error)setPractice();
+    }
+    ['session','reminder','clock','swapRating'].forEach(function(k){el(k).disabled=!connected||rp.busy;});
+    renderLibrary();
+    if(!reading && (wasConnected!==connected||data||!old||!lib||old.free!==lib.free))preview();
+    schedule();
+  },function(){failed('Connection lost. Open Recall on your watch to retry.');});
+}
 el('save').onclick=function(){
   var changes=removed.map(function(d){return {action:'remove',token:d.token}}).concat(added);
-  var practice=practiceChange();
+  var practice=live?null:practiceChange();
   if(practice)changes.unshift(practice);
   if(!changes.length||state.busy||state.stale||el('save').disabled)return;
   el('save').disabled=true;
@@ -462,7 +764,7 @@ function preview(){
     var duplicate=lib&&lib.decks.concat(added).some(function(d){return removed.indexOf(d)<0&&d.name.toLowerCase()===name.toLowerCase()});
     var legacyLimit=!(lib&&lib.block)&&(cards.length>25||size-80-7*cards.length>530||cards.some(function(c){return unescape(encodeURIComponent(c.join(""))).length>52}));
     var longName=unescape(encodeURIComponent(name)).length>63;
-    var problem=!lib||state.stale?'Open Recall on your watch and reopen settings to check space.':duplicate?'That deck name is in use. Choose another.':longName?'Shorten the deck name.':lib.decks.length-removed.length+added.length>=lib.slots?'Remove a deck to free a slot.':size>free?'Not enough space. This deck needs '+storageSize(size)+' and your watch has '+storageSize(free)+' free.':legacyLimit?'This watch supports up to 25 short cards per deck.':'';
+    var problem=!lib||state.stale?(state.refreshFailed?'Open Recall on your watch to check space.':'Checking watch space…'):duplicate?'That deck name is in use. Choose another.':longName?'Shorten the deck name.':lib.decks.length-removed.length+added.length>=lib.slots?'Remove a deck to free a slot.':size>free?'Not enough space. This deck needs '+storageSize(size)+' and your watch has '+storageSize(free)+' free.':legacyLimit?'This watch supports up to 25 short cards per deck.':'';
     el('cost').textContent=!cards.length?'':problem||'Deck size · '+storageSize(size);
     el('send').textContent=cards.length?'Add '+cards.length+(cards.length===1?' card':' cards')+' to list':'Add to list';
     el('send').disabled=state.busy||!!problem||!cards.length||cards.length>20000||!name||front===back;
@@ -502,8 +804,8 @@ document.oninput=async function(e){
 };
 el('group').onchange=selectGroup;
 function readPackage(buffer,done){
-  if(typeof WebAssembly==='undefined'||typeof Worker==='undefined'){
-    done('WebAssembly or workers are unavailable. Use an Anki text export.');return;
+  if(typeof WebAssembly==='undefined'){
+    done('WebAssembly is unavailable. Use an Anki text export.');return;
   }
   var worker, url, timer;
   function finish(error,data){
@@ -513,9 +815,8 @@ function readPackage(buffer,done){
     done(error,data);
   }
   try{
-    url=URL.createObjectURL(new Blob([el('workerSource').textContent],{type:'text/javascript'}));
-    worker=new Worker(url);
-    worker.onmessage=async function(e){
+    var reader=el('workerSource').textContent;
+    var receive=async function(e){
       clearTimeout(timer);
       if(e.data.files&&e.data.files.length){
         el('loading').textContent='Preparing images…';
@@ -524,9 +825,22 @@ function readPackage(buffer,done){
       }
       finish(e.data.error,e.data.groups);
     };
+    var message={buffer:buffer,speaker:!!(lib&&lib.speaker)};
+    // Android settings may lack Workers. Only execute the packaged reader,
+    // never imported deck code. The input stays a binary ArrayBuffer.
+    if(typeof Worker==='undefined'){
+      var scope={postMessage:function(data){receive({data:data});}};
+      var start=new Function('self',reader+'\nvar fflate=self.fflate,fzstd=self.fzstd;');
+      start(scope);
+      setTimeout(function(){scope.onmessage({data:message});},0);
+      return;
+    }
+    url=URL.createObjectURL(new Blob([reader],{type:'text/javascript'}));
+    worker=new Worker(url);
+    worker.onmessage=receive;
     worker.onerror=function(){finish('This phone could not run the package reader. Try a text export.')};
     timer=setTimeout(function(){finish('Reading took too long. Try a smaller deck.')},20000);
-    worker.postMessage({buffer:buffer,speaker:!!(lib&&lib.speaker)},[buffer]);
+    worker.postMessage(message,[buffer]);
   }catch(error){finish('Package reader unavailable. Use an Anki text export.')}
 }
 el('file').onchange=function(){

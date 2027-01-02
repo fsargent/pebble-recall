@@ -1,26 +1,24 @@
-Bring Anki decks and pictures to Pebble. Recall opens .apkg files on your phone and runs FSRS-7 spaced repetition on your watch. Tap Up to flip and Up again to pass. Tap Down to try again.
+Review Anki flashcards on Pebble in two taps. Tap Up to reveal a short answer, then Up for Good or Down for Again. With Repple, those taps can count toward your Anki reviews.
 
-Try the guide and 500 cards on French, Spanish, Italian, flags and world capitals.
+Keep studying in Anki
+• Connect Anki Desktop to Repple with the Repple Sync add-on (1077852873). It links the whole open collection. Edit your cards in Anki as usual.
+• In Recall settings, sign in with Repple and enable library sync. Recall checks for due cards when you open the app or return to the deck menu. Your ratings go back to Repple automatically when connected.
+• Click Repple in Anki Desktop after studying to exchange reviews on linked cards. This step is manual. Recall doesn’t connect directly to AnkiWeb.
+• Repple sync is in beta. Recall checks up to 100 due cards per deck, and supports rendered text templates and reverse schedules.
+• One deck list shows your whole library. Text imports sync automatically once enabled. Media decks stay on your watch.
+Setup guide — https://repple.sh/learn/anki-sync/
 
-Bring your own cards
-• Open Recall on the watch, then Settings in the Pebble app. Pick an Anki package, CSV or TSV file, or paste question and answer pairs.
-• Keep chapters together or choose a subdeck. Recall recognizes reversed cards and simple fill-in-the-blank cards.
-• Search the preview, ignore individual cards and see why others were skipped. Check for unsupported characters before you save.
-• Preview sizes for up to 16 decks. Time 2 and 2 Duo can import and replay Anki recordings up to 5 seconds (experimental).
-• Recall automatically backs up decks, media and review progress to your phone. Restore missing decks in Settings → Phone backups.
+Prefer a standalone deck?
+• Import an Anki .apkg, CSV or TSV file, or paste question and answer pairs. No account required. Local decks start fresh and use FSRS-7 on your watch. Their grades stay separate from Anki and Repple.
+• Preview cards, skip individual entries and see why others were left out. Anki imports support pictures, reversed cards and simple cloze deletions. Try short recordings on Time 2 and 2 Duo.
+• Back up local decks and progress to your phone. Try 500 starter cards covering French, Spanish, Italian, flags and world capitals.
 
-Practice at your pace
-• Study away from your phone. The watch stores the full decks you import and schedules each review from your answers.
-• Due reviews come first. Choose 5, 10, 20 or unlimited unseen cards per session. Set a daily reminder to open Recall on your wrist.
-• Arrows mean scroll. Thumbs mean rate. Revisit a question without losing your place on either side. Swap Up and Select when rating if you prefer the middle button.
-• Hold Select to rate before revealing the answer, skip a card for now or hide it until you restore it.
+Use buttons or touch to flip and rate cards. Preview review intervals, undo a rating and track your daily streak. Set a reminder or scroll through long answers.
 
-Which app fits your study routine?
-Recall | Anki packages with images, FSRS-7 and two grades
+Which app fits?
+Recall | Anki imports, Repple sync and two-button grading
 Flashcards by Toaster | SM-2, four grades and streaks
-Koishi | 208 Japanese kana and optional touch controls
+Koishi | Japanese kana and optional touch controls
 
-Anki package import is in beta. Recall keeps the first supported picture on each side. Image occlusion and interactive templates aren’t supported. Reviews start fresh on Pebble and don’t sync back to Anki. No Anki account required.
-
-Feedback and feature requests
-https://github.com/fsargent/pebble-recall/issues
+For Pebble Time 2, Round 2 and 2 Duo.
+Feedback — https://github.com/fsargent/pebble-recall/issues

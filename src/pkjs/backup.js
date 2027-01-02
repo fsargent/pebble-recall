@@ -1,11 +1,12 @@
 // Watch storage is authoritative. Only a completed snapshot is restorable.
 // The phone keeps immutable content separate from frequently changed grades.
-module.exports = function (store, send, later, cancel) {
+module.exports = function (store, send, later, cancel, onCommit) {
   var index = JSON.parse(store.getItem("copies") || "{}"),
     queue = [],
     job,
     retry,
     info;
+  var fresh = {};
   var flags = 2147483642,
     TEXT = 10000,
     MEDIA = 100000;
@@ -31,6 +32,7 @@ module.exports = function (store, send, later, cancel) {
     } catch (ignore) {}
   }
   function forget(t) {
+    delete fresh[t];
     delete index[t];
     store.removeItem("content." + t);
     store.removeItem("partial." + t);
@@ -46,6 +48,7 @@ module.exports = function (store, send, later, cancel) {
         media: item.media,
         mediaSize: item.mediaSize
       });
+      if (!item.grades && !item.upgrade) fresh[item.token] = true;
     } catch (err) {
       failure();
     }
@@ -62,7 +65,9 @@ module.exports = function (store, send, later, cancel) {
       }
       ask(cursor, attempt + 1);
     }, 3500);
-    send({ Index: -6, Token: job.d.token, State: cursor });
+    var request = { Index: -6, Token: job.d.token, State: cursor };
+    if (info.payload >= 1536 && !job.single && !attempt) request.Size = 1024;
+    send(request);
   }
   function next() {
     if (job || !queue.length) return;
@@ -78,6 +83,18 @@ module.exports = function (store, send, later, cancel) {
       (t < flags || Object.keys(get("reviews." + t) || {}).length)
     )
       return next();
+    // The phone just supplied every card and the watch confirms revision
+    // zero. A missed review notification changes that revision on reconnect.
+    if (fresh[t] && !old && d.revision === 0) {
+      delete fresh[t];
+      try {
+        commit(d, {});
+      } catch (err) {
+        failure();
+        return;
+      }
+      return next();
+    }
     var single = old && old.revision + 1 === d.revision && d.page >= 0;
     job = {
       d: d,
@@ -140,7 +157,7 @@ module.exports = function (store, send, later, cancel) {
         same = lib.decks.some(function (d) {
           return d.token === old.token;
         });
-      if (!same || old.install !== lib.install) list.push(old);
+      if (old.token > 0 && (!same || old.install !== lib.install)) list.push(old);
     });
     return {
       saved: saved,
@@ -227,15 +244,24 @@ module.exports = function (store, send, later, cancel) {
         next();
         return;
       }
-      if (bytes.length !== 2 + 7 * Math.min(16, d.count - p.State * 16))
-        throw Error("Incomplete progress");
-      if (
-        bytes.some(function (x) {
-          return x !== 0;
-        })
-      )
-        job.pages[p.State] = bytes;
-      else delete job.pages[p.State];
+      var end = n < 0 ? Math.ceil(d.count / 16) : n,
+        offset = 0;
+      if (end <= p.State || end - p.State > 8)
+        throw Error("Invalid progress range");
+      for (var i = p.State; i < end; i++) {
+        var length = 2 + 7 * Math.min(16, d.count - i * 16);
+        var page = bytes.slice(offset, offset + length);
+        if (page.length !== length) throw Error("Incomplete progress");
+        if (
+          page.some(function (x) {
+            return x !== 0;
+          })
+        )
+          job.pages[i] = page;
+        else delete job.pages[i];
+        offset += length;
+      }
+      if (offset !== bytes.length) throw Error("Extra progress");
       if (n >= 0 && !job.single) {
         if (n % 32 === 0)
           put("scan." + t, {
@@ -249,35 +275,40 @@ module.exports = function (store, send, later, cancel) {
       }
       store.removeItem("scan." + t);
       d.revision = p.Revision;
-      put("reviews." + t, job.pages);
-      var entry = {
-        token: t,
-        name: d.name,
-        count: d.count,
-        size: d.size,
-        install: info.install,
-        revision: p.Revision,
-        updated: Date.now(),
-        color: info.color,
-        media: !!(!index[t]
-          ? t < flags && get("content." + t).mediaSize
-          : index[t].media)
-      };
-      var previous = index[t];
-      index[t] = entry;
-      try {
-        put("copies", index);
-      } catch (err) {
-        if (previous) index[t] = previous;
-        else delete index[t];
-        throw err;
-      }
-      store.removeItem("backupError");
+      commit(d, job.pages);
       job = null;
       next();
     } catch (err) {
       failure();
     }
+  }
+  function commit(d, pages) {
+    var t = d.token;
+    put("reviews." + t, pages);
+    var entry = {
+      token: t,
+      name: d.name,
+      count: d.count,
+      size: d.size,
+      install: info.install,
+      revision: d.revision,
+      updated: Date.now(),
+      color: info.color,
+      media: !!(!index[t]
+        ? t < flags && get("content." + t).mediaSize
+        : index[t].media)
+    };
+    var previous = index[t];
+    index[t] = entry;
+    try {
+      put("copies", index);
+    } catch (err) {
+      if (previous) index[t] = previous;
+      else delete index[t];
+      throw err;
+    }
+    store.removeItem("backupError");
+    if (t < 0 && onCommit) onCommit();
   }
   function recover(t, lib) {
     var old = index[t];

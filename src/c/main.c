@@ -1,10 +1,22 @@
 #include "scheduler.h"
+#include "frames.h"
+#include "practice.h"
 #include <pebble.h>
 
 #define MINT PBL_IF_COLOR_ELSE(GColorMediumSpringGreen, GColorWhite)
 #define GOLD PBL_IF_COLOR_ELSE(GColorRajah, GColorWhite)
 #define PAGE 25
 #define SLOTS 16
+#define STREAK_KEY 7
+static StudyStreak streak;
+static int today(void) {
+  time_t now = time(NULL);
+  struct tm *local = localtime(&now);
+  return study_day(local->tm_year + 1900, local->tm_yday);
+}
+#ifdef PBL_TOUCH
+static bool touching;
+#endif
 #define SEEDED_KEY 5
 #define HIDDEN_KEY 4
 #define SESSION_KEY 3
@@ -58,16 +70,29 @@ static void erase_bank(int bank) {
 // Large decks use a separate key range so an existing phone deck stays
 // usable until its full copy has been committed.
 #define BLOCK 16
-#define TEXT_KEY(bank, i) (10000 + (bank) * 10000 + (i) / 4)
-#define GRADE_KEY(bank, i) (16000 + (bank) * 10000 + (i) / BLOCK)
+// Extra banks stage linked library updates outside all legacy key ranges.
+#define ALT_BANK(slot) (SLOTS + 2 + (slot))
+#define PAGE_BASE(b)                                                           \
+  ((b) > SLOTS + 1 ? 6000000 + (b) * 10000 : 10000 + (b) * 10000)
+#define TEXT_KEY(bank, i) (PAGE_BASE(bank) + (i) / 4)
+#define GRADE_KEY(bank, i) (PAGE_BASE(bank) + 6000 + (i) / BLOCK)
 #define PAIR_SIZE 992
 // The first segment retains the original key for existing decks.
 static int segment(int bank, int i, int part) {
-  return part ? 200000 + bank * 100000 + (i / 4) * 16 + part
+  return part ? (bank > SLOTS + 1 ? 7000000 : 200000) + bank * 100000 +
+                    (i / 4) * 16 + part
               : TEXT_KEY(bank, i);
 }
-#define IMAGE_KEY(bank, part) (3000000 + (bank) * 100000 + (part))
+#define IMAGE_KEY(bank, part)                                                  \
+  (((bank) > SLOTS + 1 ? 11000000 : 3000000) + (bank) * 100000 + (part))
 static int media_size, media_received;
+static int payload_limit = 768;
+static bool staging_blocks, background_sync;
+static int replace_token, replace_revision;
+// Older Repple installations may still use the original shared scratch bank.
+// Commit metadata only when every frame has arrived and no new grade
+// intervened.
+#define SYNC_BANK (SLOTS + 1)
 static void clear_blocks(int bank) {
   for (int part = 0; persist_exists(IMAGE_KEY(bank, part)); part++)
     persist_delete(IMAGE_KEY(bank, part));
@@ -438,12 +463,74 @@ static bool hide_current(void) {
 }
 static Summary *blocks;
 static Card active;
+static struct {
+  bool available;
+  int index, left;
+  Card before;
+  StudyStreak streak;
+} undo;
+static uint32_t shown_ms, answer_ms, good_seconds, again_seconds;
+static uint32_t now_ms(void) {
+  time_t seconds;
+  uint16_t ms;
+  time_ms(&seconds, &ms);
+  return (uint32_t)seconds * 1000u + ms;
+}
+static void answered(void) {
+  if (!answer_ms) {
+    answer_ms = now_ms() - shown_ms;
+    if (!answer_ms)
+      answer_ms = 1;
+    if (answer_ms > 90000)
+      answer_ms = 90000;
+  }
+}
+static AppTimer *preview_timer;
+static void request_preview(void *unused) {
+  preview_timer = NULL;
+  if ((mode != QUESTION && mode != ANSWER) || current()->token >= 0 ||
+      good_seconds)
+    return;
+  DictionaryIterator *out;
+  if (app_message_outbox_begin(&out) != APP_MSG_OK)
+    return;
+  dict_write_int32(out, MESSAGE_KEY_Index, -10);
+  dict_write_int32(out, MESSAGE_KEY_Token, current()->token);
+  dict_write_int32(out, MESSAGE_KEY_State, index_now);
+  app_message_outbox_send();
+}
+static void previews(void) {
+  good_seconds = again_seconds = 0;
+  if (preview_timer)
+    app_timer_cancel(preview_timer);
+  preview_timer = NULL;
+  if (current()->token < 0) {
+    // Let the previous rating and its backup use the outbox first.
+    preview_timer = app_timer_register(600, request_preview, NULL);
+    return;
+  }
+  Card c = paged() ? active : cards[index_now];
+  uint32_t now = time(NULL);
+  good_seconds = preview_seconds(c, now, true);
+  again_seconds = preview_seconds(c, now, false);
+}
+static void duration_label(char *out, uint32_t seconds) {
+  int divisor = seconds >= 86400  ? 86400
+                : seconds >= 3600 ? 3600
+                : seconds >= 60   ? 60
+                                  : 1;
+  snprintf(out, 12, "%u%s", (unsigned)((seconds + divisor / 2) / divisor),
+           divisor == 86400  ? "d"
+           : divisor == 3600 ? "h"
+           : divisor == 60   ? "m"
+                             : "s");
+}
 static int block_size(int i, int n) { return n - i < BLOCK ? n - i : BLOCK; }
 static void summarize(int i, Packed *states) {
   Summary *b = &blocks[i / BLOCK];
   *b = empty_summary();
   for (int j = 0; j < block_size(i, count()); j++)
-    if (!suppressed(i + j))
+    if (!suppressed(i + j) && !(current()->token < 0 && states[j].due[0]))
       consider_card(b, i + j, unpack_card(states[j]));
 }
 static Summary deck_summary(void) {
@@ -509,14 +596,24 @@ static void load(void) {
 }
 
 static void changed(int page);
-static bool save(void) {
+static bool save(bool restoring) {
   if (paged()) {
     int i = index_now / BLOCK * BLOCK, k = GRADE_KEY(current()->bank, i);
     Packed states[BLOCK] = {0};
     int bytes = block_size(i, count()) * sizeof(Packed);
     if (persist_read_data(k, states, sizeof(states)) != bytes)
       return false;
-    states[index_now - i] = pack_card(active);
+    // Negative tokens identify Repple queues. A nonzero first byte is
+    // a completed rating, sent once through the existing progress snapshot.
+    Packed *record = states + index_now - i;
+    if (current()->token < 0)
+      *record = remote_record(*record,
+                              restoring                ? 0
+                              : active.stage == REVIEW ? 3
+                                                       : 1,
+                              answer_ms);
+    else
+      *record = pack_card(active);
     if (persist_write_data(k, states, bytes) != bytes)
       return false;
     summarize(i, states);
@@ -591,7 +688,7 @@ static void choose(void) {
         read_pair(current()->bank, index_now);
       persist_read_data(GRADE_KEY(current()->bank, index_now), states,
                         sizeof(states));
-      active = unpack_card(states[index_now % BLOCK]);
+      active = current()->token < 0 ? (Card){0} : unpack_card(states[index_now % BLOCK]);
     } else {
       persist_read_data(BANK(current()->bank) + index_now, pair, sizeof(pair));
       if (legacy_cache())
@@ -599,6 +696,9 @@ static void choose(void) {
     }
     answer = pair + strlen(pair) + 1;
     load_picture(current()->bank, pair);
+    shown_ms = now_ms();
+    answer_ms = 0;
+    previews();
     play_voice(pair);
   }
   layer_mark_dirty(root);
@@ -621,23 +721,64 @@ static void wake(WakeupId id, int32_t cookie) {
 static void grade(bool good) {
   Card *c = paged() ? &active : cards + index_now;
   uint32_t now = time(NULL);
+  answered();
+  Card before = *c;
+  int prior_left = left;
   if (!c->stage) {
     if (left > 0)
       left--;
     c->stage = FIRST_RECALL;
   }
-  recall(c, now, good);
-  if (!good) {
+  if (current()->token < 0)
+    c->stage = good ? REVIEW : RELEARN;
+  else
+    recall(c, now, good);
+  if (!good && current()->token >= 0) {
     copied(c, now);
     vibes_short_pulse();
   }
-  if (!save()) {
+  if (!save(false)) {
+    left = prior_left;
     notice = "Save failed";
     load();
     choose();
     return;
   }
+  undo.available = true;
+  undo.index = index_now;
+  undo.before = before;
+  undo.left = prior_left;
+  undo.streak = streak;
+  if (studied(&streak, today()))
+    persist_write_data(STREAK_KEY, &streak, sizeof(streak));
   notice = NULL;
+  choose();
+}
+
+static void undo_grade(void) {
+  if (!undo.available)
+    return;
+  int old = index_now;
+  index_now = undo.index;
+  if (paged())
+    active = undo.before;
+  else
+    cards[index_now] = undo.before;
+  if (legacy_cache()) {
+    persist_read_data(BANK(current()->bank) + index_now, pair, sizeof(pair));
+    memmove(pair, pair + sizeof(Entry), 54);
+  }
+  if (save(true)) {
+    left = undo.left;
+    streak = undo.streak;
+    persist_write_data(STREAK_KEY, &streak, sizeof(streak));
+    undo.available = false;
+    notice = current()->token < 0 ? "Undo queued" : "Rating undone";
+  } else {
+    index_now = old;
+    load();
+    notice = "Undo failed";
+  }
   choose();
 }
 
@@ -656,12 +797,16 @@ static void card_action(ButtonId b, int step) {
     return;
   }
   if (mode == ACTIONS) {
-    int n = 3 + !!hidden_count + can_replay();
+    int n = 3 + !!hidden_count + can_replay() + undo.available;
     if (b != BUTTON_ID_SELECT) {
       action = (action + step + n) % n;
       return;
     }
-    if (can_replay() && action == n - 1) {
+    if (undo.available && action == n - 1) {
+      undo_grade();
+      return;
+    }
+    if (can_replay() && action == n - 1 - undo.available) {
       close_actions();
       play_voice(mode == QUESTION ? pair : answer);
       return;
@@ -716,6 +861,10 @@ static void flip_side(void) {
     answer_offset = offset_y;
   reset_scroll();
   rating = false;
+  if (mode == QUESTION) {
+    answered();
+    if (!preview_timer && current()->token < 0 && !good_seconds) request_preview(NULL);
+  }
   mode = mode == QUESTION ? ANSWER : QUESTION;
   offset_y = mode == QUESTION ? question_offset : answer_offset;
   load_picture(current()->bank, mode == QUESTION ? pair : answer);
@@ -723,13 +872,14 @@ static void flip_side(void) {
 }
 
 static bool can_rate(void) { return rating || (mode == ANSWER && !travel); }
-static void click(ClickRecognizerRef ref, void *context) {
-  ButtonId b = click_recognizer_get_button_id(ref);
+static void press_button(ButtonId b) {
   int step = b == BUTTON_ID_UP ? -1 : 1;
   bool select = b == BUTTON_ID_SELECT;
   notice = NULL;
   if (mode == ACTIONS || mode == CONFIRM_HIDE || mode == CONFIRM_RESTORE) {
     card_action(b, step);
+  } else if (b == BUTTON_ID_DOWN && mode == REST && undo.available) {
+    undo_grade();
   } else if (b == BUTTON_ID_UP && mode == REST && hidden_count) {
     open_menu();
   } else if (b == BUTTON_ID_BACK) {
@@ -739,12 +889,18 @@ static void click(ClickRecognizerRef ref, void *context) {
       return;
     }
     mode = MENU;
+    DictionaryIterator *out;
+    if (app_message_outbox_begin(&out) == APP_MSG_OK) {
+      dict_write_int32(out, MESSAGE_KEY_Index, -9);
+      app_message_outbox_send();
+    }
   } else if (mode == MENU) {
     if (!select)
       deck = adjacent(step);
     else if (!count())
       mode = HELP;
     else {
+      undo.available = false;
       free(blocks);
       blocks = NULL;
       if (paged()) {
@@ -793,6 +949,84 @@ static void click(ClickRecognizerRef ref, void *context) {
   layer_mark_dirty(root);
 }
 
+static int icon_x(int width) {
+  return width - PBL_IF_ROUND_ELSE(27, 11);
+}
+
+#ifdef PBL_TOUCH
+static TapTarget card_target(int x, int y) {
+  GSize size = layer_get_bounds(root).size;
+  return tap_target(x, y, size.w, size.h, icon_x(size.w), travel && !rating,
+                    can_rate(), mode == ANSWER);
+}
+
+static void touch(const TouchEvent *event, void *context) {
+  static Contact contact;
+  static TapTarget start_target;
+  static int start_mode, start_deck, start_index;
+  if (event->non_navigational || window_stack_get_top_window() != window) {
+    touching = false;
+    return;
+  }
+  if (event->type == TouchEvent_Touchdown) {
+    touching = mode == MENU || mode == QUESTION || mode == ANSWER ||
+               mode == REST || mode == HELP;
+    contact = (Contact){.x = event->x, .y = event->y, .offset = offset_y};
+    start_target = card_target(event->x, event->y);
+    start_mode = mode;
+    start_deck = deck;
+    start_index = index_now;
+    return;
+  }
+  if (!touching || start_mode != (int)mode || start_deck != deck ||
+      start_index != index_now)
+    return;
+  bool release = event->type == TouchEvent_Liftoff;
+  if (release)
+    touching = false;
+  Gesture g = gesture(&contact, event->x, event->y, release, mode == MENU);
+  if (mode == MENU) {
+    if (g == TAP_CARD)
+      press_button(BUTTON_ID_SELECT);
+    else if (g == NEXT_DECK || g == PREV_DECK)
+      press_button(g == NEXT_DECK ? BUTTON_ID_DOWN : BUTTON_ID_UP);
+  } else if (g == GO_BACK) {
+    press_button(BUTTON_ID_BACK);
+  } else if (mode == QUESTION || mode == ANSWER) {
+    if (g == TAP_CARD) {
+      // A drag or a tap crossing the icon boundary must never grade a card.
+      if (start_target != card_target(event->x, event->y))
+        return;
+      if (start_target != CARD_BODY) {
+        press_button(start_target == TOP_ICON ? BUTTON_ID_UP
+                     : start_target == BOTTOM_ICON ? BUTTON_ID_DOWN
+                                                   : BUTTON_ID_SELECT);
+        return;
+      }
+      notice = NULL;
+      flip_side();
+      layer_mark_dirty(root);
+    } else if (g == DRAG_CARD && travel) {
+      bool was_rating = rating;
+      rating = false;
+      int next = drag_offset(contact, event->y, travel);
+      if (was_rating || next != offset_y) {
+        offset_y = next;
+        layer_mark_dirty(root);
+      }
+    }
+  } else if (g == TAP_CARD && mode == REST) {
+    press_button(BUTTON_ID_SELECT);
+  }
+}
+#endif
+
+static void click(ClickRecognizerRef ref, void *context) {
+#ifdef PBL_TOUCH
+  touching = false;
+#endif
+  press_button(click_recognizer_get_button_id(ref));
+}
 static void held(ClickRecognizerRef ref, void *context) {
   if (mode != QUESTION && mode != ANSWER)
     return;
@@ -884,6 +1118,25 @@ static void return_arrow(GContext *ctx, int x, int y) {
   graphics_draw_line(ctx, GPoint(x - 6, y + 2), GPoint(x - 2, y + 6));
   graphics_context_set_stroke_width(ctx, 1);
 }
+// A curved arrow wraps around the card. The dark pass leaves a gap
+// where it crosses the outline, even on a monochrome display.
+static void flip_icon(GContext *ctx, int x, int y) {
+  graphics_context_set_stroke_color(ctx, GColorWhite);
+  graphics_context_set_stroke_width(ctx, 2);
+  graphics_draw_round_rect(ctx, GRect(x - 5, y - 9, 11, 19), 2);
+  const GPoint arc[] = {
+      GPoint(x - 8, y - 2), GPoint(x - 9, y + 1), GPoint(x - 7, y + 3),
+      GPoint(x - 3, y + 4), GPoint(x + 2, y + 4), GPoint(x + 9, y + 1)};
+  for (int pass = 0; pass < 2; ++pass) {
+    graphics_context_set_stroke_color(ctx, pass ? GColorWhite : GColorBlack);
+    graphics_context_set_stroke_width(ctx, pass ? 2 : 5);
+    for (int i = 1; i < 6; ++i)
+      graphics_draw_line(ctx, arc[i - 1], arc[i]);
+    graphics_draw_line(ctx, arc[5], GPoint(x + 4, y - 2));
+    graphics_draw_line(ctx, arc[5], GPoint(x + 6, y + 6));
+  }
+  graphics_context_set_stroke_width(ctx, 1);
+}
 static void draw(Layer *layer, GContext *ctx) {
   GRect bounds = layer_get_bounds(layer);
   int w = bounds.size.w, h = bounds.size.h, y = h / 2,
@@ -894,14 +1147,18 @@ static void draw(Layer *layer, GContext *ctx) {
   const char *main = middle, *foot = bottom;
   GColor accent = mode == ANSWER ? GOLD : MINT;
   if (mode == ACTIONS) {
-    const char *items[5] = {"Rate", "Skip for now", "Hide forever",
+    const char *items[6] = {"Rate", "Skip for now", "Hide forever",
                             "Restore hidden"};
     int n = 3 + !!hidden_count;
     if (can_replay())
       items[n++] = "Replay audio";
-    label(ctx, "Card menu", w >= 200 ? MED : SMALL, h / 6, wide, MINT);
+    if (undo.available)
+      items[n++] = "Undo last rating";
+    if (n < 6)
+      label(ctx, "Card menu", w >= 200 ? MED : SMALL, n == 5 ? h / 9 : h / 6,
+            wide, MINT);
     for (int i = 0; i < n; i++) {
-      int mid = y + (2 * i - n + 1) * h / 12 + h / 16;
+      int mid = y + (2 * i - n + 1) * h / 12 + (n == 6 ? 0 : h / 16);
       if (i == action) {
         graphics_context_set_fill_color(ctx, MINT);
         graphics_fill_rect(ctx, GRect(0, mid - h / 13, w, 2 * (h / 13)), 0,
@@ -949,11 +1206,14 @@ static void draw(Layer *layer, GContext *ctx) {
     main = "Open Recall settings on phone";
     foot = "Back to decks";
   } else if (mode == REST) {
-    strcpy(top, "CAUGHT UP");
+    if (streak.length && streak.day == today())
+      snprintf(top, sizeof(top), "%d-day streak", (int)streak.length);
+    else
+      strcpy(top, "CAUGHT UP");
     if (earliest() == UINT32_MAX)
       main = more()                    ? "Session done"
              : hidden_count == count() ? "All hidden"
-                                       : "No cards left";
+                                       : current()->token < 0 ? "Refresh in settings" : "No cards left";
     else {
       int s = (int)(earliest() - time(NULL));
       snprintf(middle, sizeof(middle), "Next in %d%s",
@@ -966,9 +1226,10 @@ static void draw(Layer *layer, GContext *ctx) {
                : s < 86400 ? "h"
                            : "d");
     }
-    if (hidden_count)
-      strcpy(top, "Up to restore");
-    foot = more() ? "Select more" : "Back to decks";
+    foot = undo.available ? "Down to undo"
+           : more()       ? "Select more"
+           : hidden_count ? "Up to restore"
+                          : "Back to decks";
   } else {
     snprintf(top, sizeof(top), "%s  %d/%d",
              rating           ? "Rate"
@@ -985,7 +1246,11 @@ static void draw(Layer *layer, GContext *ctx) {
       if (!picture && !*main)
         main = "Image unavailable";
     }
-    foot = w >= 200 ? "Any right button flips" : "Tap to flip";
+#ifdef PBL_TOUCH
+    foot = touch_service_is_enabled() ? "Tap to flip" : "Any right button flips";
+#else
+    foot = "Press to flip";
+#endif
   }
   bool studying = mode == QUESTION || mode == ANSWER;
   if (studying)
@@ -1070,31 +1335,48 @@ static void draw(Layer *layer, GContext *ctx) {
              strcmp(font, SMALL))
         font = !strcmp(font, BIG) ? MED : !strcmp(font, MED) ? SMALL : BIG;
     }
-    int side = w - PBL_IF_ROUND_ELSE(27, 11);
+    int side = icon_x(w);
+    if (mode == QUESTION && !rating)
+      flip_icon(ctx, side, y);
     if (travel && !rating) {
       scroll_arrow(ctx, side, h / 4, -1, offset_y > 0);
       scroll_arrow(ctx, side, h - h / 4, 1, offset_y < travel);
       foot = mode == QUESTION ? "Select to flip" : "Select to rate";
+#ifdef PBL_TOUCH
+      if (mode == ANSWER && touch_service_is_enabled())
+        foot = "Tap to rate";
+#endif
     } else if (can_rate()) {
       bool middle = pass_button() == BUTTON_ID_SELECT;
       thumb(ctx, side, middle ? y : h / 4, true);
-      return_arrow(ctx, side, middle ? h / 4 : y);
+      if (mode == ANSWER)
+        flip_icon(ctx, side, middle ? h / 4 : y);
+      else
+        return_arrow(ctx, side, middle ? h / 4 : y);
       thumb(ctx, side, h - h / 4, false);
       foot = middle ? (w >= 180 ? "Up for question" : "Up to return")
                     : (w >= 180 ? "Select for question" : "Select back");
     }
+    if (can_rate() && good_seconds && again_seconds) {
+      char good[12], again[12];
+      duration_label(good, good_seconds);
+      duration_label(again, again_seconds);
+      snprintf(bottom, sizeof(bottom), "Good %s / Again %s", good, again);
+      foot = bottom;
+    }
     if (travel && !rating) {
       int rail = h / 4, length = height * rail / (height + travel);
+      int rail_x = 12;
       if (length < 6)
         length = 6;
       graphics_context_set_fill_color(
           ctx, PBL_IF_COLOR_ELSE(GColorDarkGray, GColorWhite));
-      graphics_fill_rect(ctx, GRect(w - 13, y - rail / 2, 2, rail), 0,
+      graphics_fill_rect(ctx, GRect(rail_x - 1, y - rail / 2, 2, rail), 0,
                          GCornerNone);
       graphics_context_set_fill_color(ctx, accent);
       graphics_fill_rect(
           ctx,
-          GRect(w - 15, y - rail / 2 + (rail - length) * offset_y / travel, 6,
+          GRect(rail_x - 3, y - rail / 2 + (rail - length) * offset_y / travel, 6,
                 length),
           2, GCornersAll);
     }
@@ -1129,17 +1411,34 @@ static void draw(Layer *layer, GContext *ctx) {
         h - margin, w * 3 / 4, accent);
 }
 
-static void ack(int value, int token) {
+// The last backup reply can still own the outbox when an import begins.
+// Keep one outstanding acknowledgement for this stop-and-wait protocol.
+static AppTimer *ack_timer;
+static int ack_value, ack_token, ack_retries;
+static void send_ack(void *unused) {
+  ack_timer = NULL;
   DictionaryIterator *out;
+  if (app_message_outbox_begin(&out) == APP_MSG_OK) {
+    dict_write_int32(out, MESSAGE_KEY_Ack, ack_value);
+    dict_write_int32(out, MESSAGE_KEY_Token, ack_token);
+    if (app_message_outbox_send() == APP_MSG_OK)
+      return;
+  }
+  if (ack_retries-- > 0)
+    ack_timer = app_timer_register(50, send_ack, NULL);
+}
+
+static void ack(int value, int token) {
   if (value == -2 || value == -3) {
     notice = value == -3 ? "No space" : "Save failed";
     layer_mark_dirty(root);
   }
-  if (app_message_outbox_begin(&out) != APP_MSG_OK)
-    return;
-  dict_write_int32(out, MESSAGE_KEY_Ack, value);
-  dict_write_int32(out, MESSAGE_KEY_Token, token);
-  app_message_outbox_send();
+  if (ack_timer)
+    app_timer_cancel(ack_timer);
+  ack_value = value;
+  ack_token = token;
+  ack_retries = 10;
+  send_ack(NULL);
 }
 
 static void finish(const char *message);
@@ -1178,6 +1477,9 @@ static void inventory(int cursor) {
     dict_write_int32(out, MESSAGE_KEY_Block, BLOCK);
     dict_write_int32(out, MESSAGE_KEY_Slots, SLOTS);
     dict_write_int32(out, MESSAGE_KEY_Now, installation);
+    dict_write_int32(out, MESSAGE_KEY_Size, payload_limit);
+    if (payload_limit >= 1536)
+      dict_write_int32(out, MESSAGE_KEY_Codec, 1);
   }
   app_message_outbox_send();
 }
@@ -1191,12 +1493,96 @@ static void finish(const char *message) {
   layer_mark_dirty(root);
 }
 
-// Each transfer contains up to 16 (grade, front, back) records. Text is
-// grouped in fours and split across as many storage keys as needed.
+// A four-card group can span packets. Flush full storage segments as
+// they arrive so the remaining RAM can hold one decompressed frame.
+static Packed staged_grades[BLOCK];
+static bool store_cards(uint8_t *ptr, int size, bool compact) {
+  static uint8_t text[256];
+  static int len, part;
+  uint8_t *end = ptr + size;
+  int bank = incoming.bank;
+  if (!size || used + size + media_size > capacity)
+    return false;
+  used += size;
+  while (ptr < end) {
+    int index = received;
+    if (index >= incoming.count || (!compact && end - ptr < 7))
+      return false;
+    if (index % 4 == 0)
+      len = part = 0;
+    if (compact) {
+      used += sizeof(Packed);
+      if (used + media_size > capacity)
+        return false;
+      staged_grades[index % BLOCK] = (Packed){0};
+    } else {
+      memcpy(&staged_grades[index % BLOCK], ptr, sizeof(Packed));
+      ptr += sizeof(Packed);
+    }
+    uint8_t *start = ptr;
+    for (int side = 0; side < 2; side++) {
+      if (ptr == end || !*ptr)
+        return false;
+      while (ptr < end && *ptr)
+        ptr++;
+      if (ptr == end)
+        return false;
+      ptr++;
+    }
+    if (ptr - start > PAIR_SIZE)
+      return false;
+    bool last = index + 1 == incoming.count;
+    while (start < ptr) {
+      int n = 256 - len;
+      if (n > ptr - start)
+        n = ptr - start;
+      memcpy(text + len, start, n);
+      start += n;
+      len += n;
+      if (len == 256 || (start == ptr && (index % 4 == 3 || last))) {
+        if (persist_write_data(segment(bank, index, part++), text, len) != len)
+          return false;
+        len = 0;
+      }
+    }
+    if (index % BLOCK == BLOCK - 1 || last) {
+      int bytes = (index % BLOCK + 1) * sizeof(Packed);
+      if (persist_write_data(GRADE_KEY(bank, index), staged_grades, bytes) !=
+          bytes)
+        return false;
+    }
+    received++;
+  }
+  return true;
+}
+
+static bool store_media(uint8_t *data, int size) {
+  if (!size || size > media_size - media_received ||
+      (size % 768 && media_received + size != media_size))
+    return false;
+  for (int pos = 0; pos < size; pos += 256) {
+    int len = size - pos > 256 ? 256 : size - pos;
+    int key = IMAGE_KEY(incoming.bank, (media_received + pos) / 256);
+    if (persist_write_data(key, data + pos, len) != len)
+      return false;
+  }
+  media_received += size;
+  return true;
+}
+
 static void receive_block(DictionaryIterator *it, int i, int t, Tuple *raw) {
   if (!t || i < 0 || raw->type != TUPLE_BYTE_ARRAY) {
     ack(-2, t);
     return;
+  }
+  // A repeated first packet probes the live staging area after an ACK
+  // timeout or phone restart. The partial text and grade buffers live here.
+  if (staging_blocks && target >= 0 && incoming.token == t) {
+    int cursor = received < incoming.count ? received : 20000 + media_received;
+    if (i < cursor) {
+      ack(cursor, t);
+      return;
+    }
   }
   if (i == 0) {
     Tuple *n = dict_find(it, MESSAGE_KEY_Count),
@@ -1208,6 +1594,16 @@ static void receive_block(DictionaryIterator *it, int i, int t, Tuple *raw) {
       return;
     }
     target = -1;
+    Tuple *replace = dict_find(it, MESSAGE_KEY_Total);
+    Tuple *rev = dict_find(it, MESSAGE_KEY_Revision);
+    replace_token = replace && replace->length == 4 ? replace->value->int32 : 0;
+    if (replace_token && ((t < 0) != (replace_token < 0) ||
+                          replace_token >= FLAGS_TOKEN || t >= FLAGS_TOKEN)) {
+      ack(-2, t);
+      return;
+    }
+    replace_revision = rev && rev->length == 4 ? rev->value->int32 : -1;
+    background_sync = t < 0 && dict_find(it, MESSAGE_KEY_Now);
     for (int j = 0; j < SLOTS; j++) {
       Deck *d = &library[j];
       if (!d->count) {
@@ -1227,6 +1623,24 @@ static void receive_block(DictionaryIterator *it, int i, int t, Tuple *raw) {
         target = j;
         break;
       }
+      if (replace_token > 0 && d->token == replace_token) {
+        if (d->total >= 0 || d->count > n->value->int32 ||
+            version(j) != replace_revision ||
+            strcmp(d->name, title->value->cstring)) {
+          ack(-5, t);
+          return;
+        }
+        target = j;
+        continue;
+      }
+      if (t < 0 && d->token == replace_token) {
+        if (version(j) != replace_revision) {
+          ack(-5, t);
+          return;
+        }
+        target = j;
+        continue;
+      }
       if (!strcmp(d->name, title->value->cstring)) {
         ack(-2, t);
         return;
@@ -1236,7 +1650,18 @@ static void receive_block(DictionaryIterator *it, int i, int t, Tuple *raw) {
       ack(-3, t);
       return;
     }
-    incoming = (Deck){t, target + 1, n->value->int32, "", 0};
+    if ((replace_token && library[target].token != replace_token) ||
+        (background_sync && mode != MENU)) {
+      ack(-5, t);
+      return;
+    }
+    // Each linked deck needs independent staging while its old copy is live.
+    int bank = target + 1;
+    if (replace_token && library[target].bank == bank)
+      bank = ALT_BANK(target);
+    incoming = (Deck){t, bank, n->value->int32, "", 0};
+    if (t < 0 || replace_token)
+      clear_mask(bank);
     snprintf(incoming.name, sizeof(incoming.name), "%s", title->value->cstring);
     clear_blocks(incoming.bank);
     capacity = available() - (int)sizeof(Deck);
@@ -1249,76 +1674,42 @@ static void receive_block(DictionaryIterator *it, int i, int t, Tuple *raw) {
       return;
     }
     received = used = 0;
+    staging_blocks = true;
   }
-  if (i >= 20000) {
-    if (target < 0 || t != incoming.token || received != incoming.count ||
-        i - 20000 != media_received || raw->length == 0 || raw->length > 768 ||
-        raw->length > media_size - media_received ||
-        (raw->length < 768 && media_received + raw->length != media_size)) {
-      ack(-2, t);
-      return;
-    }
-    for (int pos = 0; pos < raw->length; pos += 256) {
-      int len = raw->length - pos > 256 ? 256 : raw->length - pos;
-      int key = IMAGE_KEY(incoming.bank, (media_received + pos) / 256);
-      if (persist_write_data(key, raw->value->data + pos, len) != len)
-        goto fail;
-    }
-    media_received += raw->length;
-    goto check_media;
-  }
-  if (target < 0 || t != incoming.token || i != received ||
-      i >= incoming.count) {
+  bool media = i >= 20000;
+  int expected = received < incoming.count ? received : 20000 + media_received;
+  Tuple *codec = dict_find(it, MESSAGE_KEY_Codec);
+  if (target < 0 || !staging_blocks || t != incoming.token || i != expected ||
+      !raw->length ||
+      (codec && (codec->length != 4 || codec->value->int32 != 1 ||
+                 raw->length > payload_limit)) ||
+      (media && raw->length > payload_limit)) {
     ack(-2, t);
     return;
   }
-  uint8_t *ptr = raw->value->data, *end = ptr + raw->length;
-  static Packed states[BLOCK];
-  static uint8_t text[4 * PAIR_SIZE];
-  static int len;
-  int bank = incoming.bank, n = 0;
-  if (used + raw->length + media_size > capacity || ptr == end)
-    goto fail;
-  while (ptr < end) {
-    int index = i + n;
-    if (index >= incoming.count || end - ptr < 7)
+  Tuple *fresh = dict_find(it, MESSAGE_KEY_State);
+  bool compact = fresh && fresh->length == 4 && fresh->value->int32 == 1;
+  static uint8_t expanded[PBL_IF_COLOR_ELSE(FRAME_MAX, 1536) + 1];
+  uint8_t *cursor = raw->value->data, *end = cursor + raw->length;
+  int frames = 0;
+  while (cursor < end) {
+    uint8_t *data = cursor;
+    int size = raw->length;
+    if (codec) {
+      data = expanded;
+      size = expand_frame(&cursor, end, data, sizeof(expanded) - 1);
+      if (!size || ++frames > FRAME_COUNT)
+        goto invalid_frame;
+    } else
+      cursor = end;
+    if (media ? !store_media(data, size) : !store_cards(data, size, compact))
       goto fail;
-    if (index % 4 == 0)
-      len = 0;
-    memcpy(&states[index % BLOCK], ptr, 7);
-    ptr += 7;
-    uint8_t *start = ptr;
-    for (int side = 0; side < 2; side++) {
-      if (ptr == end || !*ptr)
-        goto fail;
-      while (ptr < end && *ptr)
-        ptr++;
-      if (ptr == end)
-        goto fail;
-      ptr++;
-    }
-    if (ptr - start > PAIR_SIZE)
-      goto fail;
-    memcpy(text + len, start, ptr - start);
-    len += ptr - start;
-    n++;
-    if (index % 4 == 3 || index + 1 == incoming.count) {
-      for (int pos = 0; pos < len; pos += 256) {
-        int bytes = len - pos > 256 ? 256 : len - pos;
-        if (persist_write_data(segment(bank, index, pos / 256), text + pos,
-                               bytes) != bytes)
-          goto fail;
-      }
-    }
-    if (index % BLOCK == BLOCK - 1 || index + 1 == incoming.count) {
-      int bytes = (index % BLOCK + 1) * sizeof(Packed);
-      if (persist_write_data(GRADE_KEY(bank, index), states, bytes) != bytes)
-        goto fail;
-    }
   }
-  used += raw->length;
-  received += n;
   if (received < incoming.count) {
+    if (background_sync) {
+      ack(received, t);
+      return;
+    }
     snprintf(progress, sizeof(progress), "Saving %d%%",
              100 * received / incoming.count);
     notice = progress;
@@ -1326,7 +1717,6 @@ static void receive_block(DictionaryIterator *it, int i, int t, Tuple *raw) {
     ack(received, t);
     return;
   }
-check_media:
   if (media_received < media_size) {
     snprintf(progress, sizeof(progress), "Images %d%%",
              100 * media_received / media_size);
@@ -1337,15 +1727,46 @@ check_media:
   }
   used += media_size;
   Deck old = library[target];
+  Packed *states = staged_grades;
   // Grades on the watch may be newer than the phone's last snapshot.
-  if (old.count) {
+  if ((background_sync && mode != MENU) ||
+      (replace_token &&
+       (old.token != replace_token || version(target) != replace_revision))) {
+    clear_blocks(incoming.bank);
+    target = -1;
+    ack(-5, t);
+    return;
+  }
+  if (replace_token > 0) {
+    // Linked decks retain existing indexes. Copy grades and hides from
+    // the watch itself, including any state missing from phone backups.
+    for (int j = 0; j < old.count; j += BLOCK) {
+      int len = block_size(j, old.count) * sizeof(Packed);
+      int full = block_size(j, incoming.count) * sizeof(Packed);
+      memset(states, 0, sizeof(staged_grades));
+      if (persist_read_data(GRADE_KEY(old.bank, j), states, len) != len ||
+          persist_write_data(GRADE_KEY(incoming.bank, j), states, full) != full)
+        goto fail;
+    }
+    uint8_t bits[256];
+    for (int j = 0; j * 2048 < old.count; j++) {
+      int k = MASK_KEY(old.bank, j);
+      if (!persist_exists(k))
+        continue;
+      int len = persist_read_data(k, bits, sizeof(bits));
+      if (len <= 0 ||
+          persist_write_data(MASK_KEY(incoming.bank, j), bits, len) != len)
+        goto fail;
+    }
+  }
+  if (old.count && !replace_token) {
     for (int j = 0; j < old.count; j++) {
       Entry e;
       if (persist_read_data(BANK(old.bank) + j, &e, sizeof(e)) != sizeof(e))
         goto fail;
       int id = e.id[0] + 256 * e.id[1];
       int key = GRADE_KEY(incoming.bank, id),
-          bytes = persist_read_data(key, states, sizeof(states));
+          bytes = persist_read_data(key, states, sizeof(staged_grades));
       if (id >= incoming.count || bytes < 7 * (id % BLOCK + 1))
         goto fail;
       states[id % BLOCK] = e.state;
@@ -1358,12 +1779,23 @@ check_media:
       sizeof(incoming))
     goto fail;
   library[target] = incoming;
-  if (old.count)
+  if (replace_token) {
+    if(replace_token>0)persist_write_int(VERSION_KEY(target),1);
+    else persist_delete(VERSION_KEY(target));
+    clear_mask(old.bank);
+    clear_blocks(old.bank);
+  } else if (old.count)
     erase_bank(old.bank);
-  deck = target;
+  if (!background_sync)
+    deck = target;
   target = -1;
-  finish("Imported");
+  finish(background_sync ? "Synced" : "Imported");
   ack(-1, t);
+  return;
+invalid_frame:
+  clear_blocks(incoming.bank);
+  target = -1;
+  ack(-4, t);
   return;
 fail:
   clear_blocks(incoming.bank);
@@ -1376,6 +1808,19 @@ static void inbox(DictionaryIterator *it, void *unused) {
   if (!idx || !token || idx->length != 4 || token->length != 4)
     return;
   int i = idx->value->int32, t = token->value->int32;
+  if (i == -10) {
+    Tuple *pos = dict_find(it, MESSAGE_KEY_State),
+          *good = dict_find(it, MESSAGE_KEY_Front),
+          *again = dict_find(it, MESSAGE_KEY_Back);
+    if ((mode == QUESTION || mode == ANSWER || mode == ACTIONS) &&
+        current()->token == t && t < 0 && pos && good && again &&
+        pos->value->int32 == index_now) {
+      good_seconds = good->value->int32;
+      again_seconds = again->value->int32;
+      layer_mark_dirty(root);
+    }
+    return;
+  }
   if (i == -6 || i == -7) {
     backup_message(it, i, t);
     return;
@@ -1388,6 +1833,11 @@ static void inbox(DictionaryIterator *it, void *unused) {
   if (i == -1) {
     inventory(t);
     return;
+  }
+  // A different mutating operation invalidates a cancelled import.
+  if (staging_blocks) {
+    target = -1;
+    staging_blocks = false;
   }
   if (i == -4) {
     Tuple *size = dict_find(it, MESSAGE_KEY_Session),
@@ -1435,6 +1885,15 @@ static void inbox(DictionaryIterator *it, void *unused) {
     if (library[j].token != t)
       continue;
     if (i == -3) {
+      Tuple *rev = dict_find(it, MESSAGE_KEY_Revision);
+      if (dict_find(it, MESSAGE_KEY_Now) && mode != MENU) {
+        ack(-5, t);
+        return;
+      }
+      if (rev && (rev->length != 4 || rev->value->int32 != version(j))) {
+        ack(-2, t);
+        return;
+      }
       if (persist_delete(metadata(j)) < 0) {
         ack(-2, t);
         return;
@@ -1446,7 +1905,7 @@ static void inbox(DictionaryIterator *it, void *unused) {
       else
         erase_bank(library[j].bank);
       library[j] = (Deck){0};
-      finish("Removed");
+      finish(t < 0 && dict_find(it, MESSAGE_KEY_Count) ? "Caught up" : "Removed");
     }
     ack(-1, t);
     return; // duplicate commit or removal
@@ -1665,14 +2124,25 @@ int main(void) {
     int len = persist_read_data(metadata(i), d, sizeof(*d));
     if ((len != 36 && len != sizeof(*d)) || d->count < 1 ||
         d->count > (d->total < 0 ? 20000 : PAGE) ||
-        (d->bank != i + 1 && !(i == 0 && d->bank == 0)))
+        (d->bank != i + 1 && !(i == 0 && d->bank == 0) &&
+         !(d->bank == ALT_BANK(i) && d->total < 0) &&
+         !(d->token < 0 && d->bank == SYNC_BANK && d->total < 0)))
       *d = (Deck){0};
   }
   // Recover text left before an interrupted commit, including the old spare
   // bank.
+  bool scratch_used = false;
+  for (int j = 0; j < SLOTS; j++)
+    scratch_used |= library[j].bank == SYNC_BANK;
+  if (!scratch_used)
+    clear_blocks(SYNC_BANK);
   for (int b = 0; b <= SLOTS; b++) {
     Deck *d = &library[b ? b - 1 : 0];
-    if (b && d->total >= 0 && persist_exists(TEXT_KEY(b, 0)))
+    if (b && d->bank != ALT_BANK(b - 1)) {
+      clear_blocks(ALT_BANK(b - 1));
+      clear_mask(ALT_BANK(b - 1));
+    }
+    if (b && (d->total >= 0 || d->bank != b) && persist_exists(TEXT_KEY(b, 0)))
       clear_blocks(b);
     if ((!d->count || d->bank != b || d->total < 0) && persist_exists(BANK(b)))
       erase_bank(b);
@@ -1695,6 +2165,8 @@ int main(void) {
       swap_rating = (saved & SWAP_RATING_BIT) != 0;
     }
   }
+  if (persist_read_data(STREAK_KEY, &streak, sizeof(streak)) != sizeof(streak))
+    streak = (StudyStreak){0};
   window = window_create();
   window_set_background_color(window, GColorBlack);
   root = window_get_root_layer(window);
@@ -1712,8 +2184,25 @@ int main(void) {
   else if (minute >= 0 && !schedule(minute))
     notice = "Alarm failed";
   app_message_register_inbox_received(inbox);
-  app_message_open(1152, 320);
+  // Reserve room for the title, codec and other dictionary entries.
+  // Keep media packets aligned to both 256-byte keys and base64 triples.
+  int limit = PBL_IF_COLOR_ELSE(3072, 1536);
+  while (limit >= 1536 &&
+         ((uint32_t)(limit + 160) > app_message_inbox_size_maximum() ||
+          app_message_outbox_size_maximum() < 1088 ||
+          app_message_open(limit + 160, 1088) != APP_MSG_OK))
+    limit /= 2;
+  if (limit >= 1536)
+    payload_limit = limit;
+  else
+    app_message_open(1152, 320);
+#ifdef PBL_TOUCH
+  touch_service_subscribe(touch, NULL);
+#endif
   app_event_loop();
+#ifdef PBL_TOUCH
+  touch_service_unsubscribe();
+#endif
   if (study_font)
     ffont_destroy(study_font);
   reset_scroll();

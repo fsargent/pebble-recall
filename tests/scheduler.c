@@ -15,6 +15,16 @@ static Summary summarize(const Card *deck) {
   return all;
 }
 int main(void) {
+  Card fresh = {0};
+  assert(preview_seconds(fresh, 123, true) == 600);
+  assert(preview_seconds(fresh, 123, false) == 60);
+  assert(!fresh.stage);
+  Packed remote = remote_record((Packed){0}, 3, 90000);
+  assert(remote.due[0] == 3 && remote.due[1] == 144 && remote.due[2] == 95 &&
+         remote.elapsed == 1);
+  remote = remote_record(remote, 0, 0);
+  assert(!unpack_card(remote).stage && remote.slow == 1);
+  assert(remote_record(remote, 1, 800).slow == 1);
   Card mixed[CARD_COUNT] = {0};
   mixed[65] = (Card){.stage = REVIEW, .due = 15};
   mixed[96] = (Card){.stage = REVIEW, .due = 10};

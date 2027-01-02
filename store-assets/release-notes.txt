@@ -1,1 +1,7 @@
-Recall now backs up decks, media, hidden cards and FSRS progress to your phone. Open Settings → Phone backups to check coverage, restore missing decks or merge progress. You can also check an import without restarting it, then retry or cancel a stalled transfer.
+Review on Pebble and pick up where you left off in Anki.
+
+• Optional Repple sync (beta) brings up to 100 due text cards per deck to your watch and sends ratings back automatically. Use the Repple add-on in Anki Desktop to sync those reviews manually. Standalone decks still work without an account.
+• Tap the card or the side icons on touch models. Undo your last rating and see when Good or Again would bring a card back.
+• Track your daily watch streak and view Repple study stats in settings.
+• See what’s due in Repple and what’s on your watch. A watch icon marks local-only decks. Hide followed decks without deleting them.
+• Recall now handles reverse cards and more custom templates, including KOFI cards with long dictionary links.
